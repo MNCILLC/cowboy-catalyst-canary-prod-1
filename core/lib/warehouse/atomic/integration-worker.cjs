@@ -1,4 +1,5 @@
 const { NextRequest } = require('next/server');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const Module = require('node:module');
 const path = require('node:path');
@@ -187,6 +188,7 @@ const files = [
 const fixtureModules = {
   '~/lib/warehouse/test-provider-normal': {
     warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+    testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
   },
   '~/lib/warehouse/test-provider-normal-server': {
     authorizeWarehousePayment: async () => ({ paymentAuthorizations: [] }),

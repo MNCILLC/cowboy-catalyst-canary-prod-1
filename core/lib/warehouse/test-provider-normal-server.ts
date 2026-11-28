@@ -1,11 +1,12 @@
 import 'server-only';
 
 import { Redis } from '@upstash/redis';
+import { z } from 'zod';
 
 import { warehouseApi } from './api';
 import { getWarehouseConfiguration } from './config';
 import type { Warehouse } from './policy';
-import { submissionReady, submissionSnapshot } from './submission';
+import { sameCheckout, submissionReady, submissionSnapshot } from './submission';
 import { claimTestProviderAttempt, testProviderDenied } from './test-provider';
 import { readTestPaymentMethods } from './test-provider-method';
 import {
@@ -77,7 +78,12 @@ function normalWarehouse(
   return warehouse;
 }
 
-async function enabledMethods(policy: NormalTestProviderPolicy, attempt?: WarehousePaymentClaim) {
+async function enabledMethods(
+  policy: NormalTestProviderPolicy,
+  cartId: string,
+  localPreview: boolean,
+  attempt?: WarehousePaymentClaim,
+) {
   const methods = await readTestPaymentMethods(policy.storeHash);
   const checkEnabled = (policy.allowLocalCheck || policy.allowHostedSandboxCheck) && methods.check;
 
@@ -95,7 +101,37 @@ async function enabledMethods(policy: NormalTestProviderPolicy, attempt?: Wareho
     available.push({ methodId: 'bigpaypay', gatewayId: null, testMode: true });
   if (checkEnabled) available.push({ methodId: 'cheque', gatewayId: null });
 
+  // Claims are limited to the two existing methods during the offer rehearsal.
+  if (localPreview && !attempt && policy.localCardPreview) {
+    const card = await previewCard(cartId, policy.localCardPreview);
+
+    if (card) available.push(card);
+  }
+
   return available;
+}
+
+const acceptedCardsSchema = z.array(
+  z.object({ id: z.string(), type: z.string(), test_mode: z.boolean() }),
+);
+
+async function previewCard(
+  cartId: string,
+  mapping: NonNullable<NormalTestProviderPolicy['localCardPreview']>,
+): Promise<WarehousePaymentMethod | undefined> {
+  try {
+    const rows = acceptedCardsSchema.parse(
+      await warehouseApi<unknown>(`payments/methods?checkout_id=${encodeURIComponent(cartId)}`),
+    );
+    const matches = rows.filter((row) => row.id === mapping.v3Id);
+
+    if (matches.length === 1 && matches[0]?.type === 'card' && matches[0].test_mode)
+      return { methodId: mapping.methodId, gatewayId: mapping.gatewayId, testMode: true };
+  } catch {
+    // The existing Check and Test offers have independent evidence from V2.
+  }
+
+  return undefined;
 }
 
 function assertPolicyCurrent(
@@ -210,10 +246,15 @@ export async function authorizeWarehousePayment(
 
   const latest = await warehouseApi<TestCheckout>(`checkouts/${encodeURIComponent(input.cartId)}`);
 
-  if (JSON.stringify(latest) !== JSON.stringify(checkout))
+  if (!sameCheckout(latest, checkout))
     throw testProviderDenied('Checkout changed during test authorization.');
 
-  const methods = await enabledMethods(policy, attempt);
+  const methods = await enabledMethods(
+    policy,
+    input.cartId,
+    configuration.mode === 'development' && !legacy,
+    attempt,
+  );
 
   assertPolicyCurrent(policy, configuration);
 

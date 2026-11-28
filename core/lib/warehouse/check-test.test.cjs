@@ -45,7 +45,7 @@ function load(name) {
 
   mod.require = (id) => {
     if (id === 'server-only') return {};
-    if (id === 'node:crypto') return require('node:crypto');
+    if (id === 'node:crypto' || id === 'node:util') return require(id);
     if (id === 'zod') return require('zod');
     if (id === './api')
       return {

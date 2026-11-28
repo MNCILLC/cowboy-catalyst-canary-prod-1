@@ -13,7 +13,12 @@ import { getEnabledWarehouses } from './locations';
 import { readWarehouseRecord } from './persistence';
 import { WarehouseConsignment, warehouseFulfillmentCompatible } from './policy';
 import { checkWarehouseStock } from './server';
-import { submissionMatches, submissionSnapshot, SubmissionSnapshot } from './submission';
+import {
+  sameCheckout,
+  submissionMatches,
+  submissionSnapshot,
+  SubmissionSnapshot,
+} from './submission';
 
 function signingSecret() {
   const secret =
@@ -210,7 +215,7 @@ export async function validateWarehouseCheckout(
     // Detect mutations while stock is being checked. This is not a lock/reservation.
     const latest = await warehouseApi<Checkout>(`checkouts/${encodeURIComponent(cartId)}`);
 
-    if (JSON.stringify(latest) !== JSON.stringify(checkout))
+    if (!sameCheckout(latest, checkout))
       throw new WarehouseValidationError(
         'Checkout changed during verification. Review your checkout and retry.',
         409,

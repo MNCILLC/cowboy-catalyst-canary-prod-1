@@ -51,7 +51,7 @@ function load(name) {
   compiled.paths = module.paths;
   compiled.require = (id) => {
     if (id === 'server-only') return {};
-    if (id === 'node:crypto' || id === 'zod') return require(id);
+    if (id === 'node:crypto' || id === 'node:util' || id === 'zod') return require(id);
     if (id === './api')
       return {
         warehouseApi: async (endpoint, method) => {
@@ -197,6 +197,20 @@ for (const field of ['quantity', 'fulfillment', 'total', 'order'])
     };
     await assert.rejects(validate(), { code: 'SUBMISSION_CONFLICT' });
   });
+test('reordered object keys and pickup line IDs still validate the reviewed cart', async () => {
+  current.cart.line_items.physical_items.push({
+    ...current.cart.line_items.physical_items[0],
+    id: 'second-line',
+  });
+  current.consignments[0].line_item_ids.push('second-line');
+  const reviewed = submissionSnapshot(current);
+  stockHook = async () => {
+    current = Object.fromEntries(Object.entries(current).reverse());
+    current.consignments[0].line_item_ids.reverse();
+  };
+  const result = await validate(reviewed);
+  assert.deepEqual(result.submission, reviewed);
+});
 test('insufficient inventory is rejected', async () => {
   available = 0;
   await assert.rejects(validate(), /0 available/);

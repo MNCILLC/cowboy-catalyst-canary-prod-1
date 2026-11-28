@@ -1,6 +1,7 @@
 /* eslint-disable max-classes-per-file -- Distinct synthetic error types match production classification. */
 const { NextRequest, NextResponse } = require('next/server');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const Module = require('node:module');
 const path = require('node:path');
@@ -17,7 +18,7 @@ class AuthorizationError extends Error {
 }
 
 ['validate', 'freight'].forEach((name) => {
-  test(`${name}: route retains origin, authorization and disabled-mode checks`, async () => {
+  test(`${name}: route retains origin, authorization and disabled-mode checks`, async (t) => {
     let enabled = true;
     let authenticatedCalls = 0;
     const rejectCredential = async () => {
@@ -36,6 +37,7 @@ class AuthorizationError extends Error {
       '~/lib/warehouse/policy': { WarehouseError: class extends Error {} },
       '~/lib/warehouse/test-provider-normal': {
         warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+        testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
       },
       '~/lib/warehouse/test-provider-normal-server': {
         authorizeWarehousePayment: rejectCredential,
@@ -65,7 +67,7 @@ class AuthorizationError extends Error {
     );
 
     const route = loaded.exports;
-    const request = (method, origin, token) =>
+    const request = (method, origin, token, submission) =>
       new NextRequest(`https://store.example/api/warehouse/${name}`, {
         method,
         headers: {
@@ -78,6 +80,7 @@ class AuthorizationError extends Error {
               body: JSON.stringify({
                 cartId: '11111111-1111-4111-8111-111111111111',
                 revision: '22222222-2222-4222-8222-222222222222',
+                submission,
               }),
             }
           : {}),
@@ -102,6 +105,29 @@ class AuthorizationError extends Error {
     assert.equal(authenticatedCalls, 0);
     assert.equal((await route.POST(request('POST', undefined, 'Bearer invalid'))).status, 401);
     assert.equal(authenticatedCalls, 1);
+    if (name === 'validate') {
+      const warning = t.mock.method(console, 'warn', () => {});
+      const submission = {
+        grandTotal: 410.2,
+        items: [{ id: 'item', productId: 1, variantId: 2, quantity: 1 }],
+        consignments: [
+          { id: 'pickup', lineItemIds: ['item'], pickupMethodId: 1, shippingOptionId: null },
+        ],
+      };
+      const response = await route.POST(request('POST', undefined, 'Bearer invalid', submission));
+      const { code, message } = await response.json();
+
+      assert.deepEqual(warning.mock.calls[0].arguments, [
+        'Warehouse checkout validation rejected',
+        {
+          stage: 'submission-validation',
+          status: 401,
+          code,
+          message,
+          snapshotHash: createHash('sha256').update(JSON.stringify(submission)).digest('hex'),
+        },
+      ]);
+    }
     enabled = false;
     assert.equal(route.OPTIONS(request('OPTIONS')).status, 404);
     assert.equal((await route.POST(request('POST'))).status, 404);
@@ -125,6 +151,7 @@ test('validate: provider claims retain strict transport and cannot mix with Chec
     '~/lib/warehouse/check-test-server': { authorizeCheckTest: async () => ({}) },
     '~/lib/warehouse/test-provider-normal': {
       warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+      testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
     },
     '~/lib/warehouse/test-provider-normal-server': {
       authorizeWarehousePayment: async (scope, payment) => {

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { Warehouse, WarehouseConsignment, warehouseFulfillmentCompatible } from './policy';
 
 // Public, non-PII contract. A different backend can implement the same snapshot.
@@ -25,6 +27,21 @@ export interface SubmissionCheckout {
     };
   };
   consignments: WarehouseConsignment[];
+}
+
+function checkoutForComparison(checkout: SubmissionCheckout) {
+  return {
+    ...checkout,
+    consignments: checkout.consignments.map((consignment) => ({
+      ...consignment,
+      // Membership matters here. BigCommerce can return the same line IDs in a different order.
+      line_item_ids: [...consignment.line_item_ids].sort(),
+    })),
+  };
+}
+
+export function sameCheckout(left: SubmissionCheckout, right: SubmissionCheckout): boolean {
+  return isDeepStrictEqual(checkoutForComparison(left), checkoutForComparison(right));
 }
 
 export function submissionSnapshot(checkout: SubmissionCheckout): SubmissionSnapshot {

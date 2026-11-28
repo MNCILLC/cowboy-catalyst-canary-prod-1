@@ -42,6 +42,7 @@ let providerReads;
 let deploymentMode;
 let providerMutate;
 let attemptClient;
+let acceptedCardRows;
 const cache = new Map();
 
 function load(name) {
@@ -54,11 +55,17 @@ function load(name) {
 
   mod.require = (id) => {
     if (id === 'server-only') return {};
-    if (id === 'node:crypto') return require('node:crypto');
+    if (id === 'node:crypto' || id === 'node:util') return require(id);
     if (id === 'zod') return require('zod');
     if (id === './api')
       return {
-        warehouseApi: async () => {
+        warehouseApi: async (endpoint) => {
+          if (endpoint.startsWith('payments/methods?')) {
+            assert.equal(endpoint, 'payments/methods?checkout_id=' + current.id);
+            assert.ok(acceptedCardRows, 'The preview lookup must be explicitly configured');
+
+            return structuredClone(acceptedCardRows);
+          }
           reads += 1;
 
           return structuredClone(current);
@@ -134,6 +141,7 @@ beforeEach(() => {
   delete process.env.WAREHOUSE_CHECK_TEST_AUTHORIZATION;
   providerMutate = undefined;
   attemptClient = undefined;
+  acceptedCardRows = undefined;
   deploymentMode = 'staging';
   offlineCheckEnabled = false;
   providerMode = 'test';
@@ -736,6 +744,68 @@ test('local Check and card grants are method-bound and share one attempt per car
   await assert.rejects(authorizeTestProvider(card), /already/);
   assert.equal(records.size, 1);
   assert.equal(JSON.parse([...records.values()][0].fingerprint).methodId, 'cheque');
+});
+
+test('a local card preview follows V3 removal without changing Check or Test eligibility', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+
+  const mapping = {
+    v3Id: 'fixturepay.card',
+    methodId: 'fixture-card',
+    gatewayId: 'fixture-gateway',
+  };
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const offered = async () => (await authorizeWarehousePayment(input())).paymentAuthorizations;
+  const ids = (offers) => offers.map((offer) => offer.methodId);
+
+  setupNormal({ allowLocalCheck: true });
+  assert.deepEqual(ids(await offered()), ['bigpaypay', 'cheque']);
+  setupNormal({ allowLocalCheck: true, localCardPreview: mapping });
+  acceptedCardRows = [{ id: mapping.v3Id, type: 'card', test_mode: true }];
+
+  const grants = await offered();
+
+  assert.deepEqual(ids(grants), ['bigpaypay', 'cheque', mapping.methodId]);
+
+  const preview = grants[2];
+
+  assert.equal(preview.gatewayId, mapping.gatewayId);
+  assert.equal(preview.testMode, true);
+  await assert.rejects(
+    authorizeWarehousePayment(
+      { ...input(), submission: submissionSnapshot(current) },
+      {
+        methodId: preview.methodId,
+        gatewayId: preview.gatewayId,
+        token: preview.token,
+        usesStoredInstrument: false,
+        shouldSaveInstrument: false,
+      },
+    ),
+    /unavailable/,
+  );
+  acceptedCardRows = [];
+  assert.deepEqual(ids(await offered()), ['bigpaypay', 'cheque']);
+  assert.equal(attempts, 0);
+});
+
+test('a reordered Forney pickup still offers both methods without recording an attempt', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({ allowLocalCheck: true });
+  current.grand_total = 410.20;
+  current.consignments[0].selected_pickup_option.pickup_method_id = 84;
+  const scope = { ...input(), warehouseId: 'forney', submission: submissionSnapshot(current) };
+  mutate = () => {
+    current = Object.fromEntries(Object.entries(current).reverse());
+    current.consignments[0].line_item_ids.reverse();
+  };
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const { paymentAuthorizations } = await authorizeWarehousePayment(scope);
+
+  assert.deepEqual(paymentAuthorizations.map((g) => g.methodId).sort(), ['bigpaypay', 'cheque']);
+  assert.equal(attempts, 0);
 });
 
 test('method-independent grants deny a removed method, a different method token, and a warehouse conflict before recording', async () => {

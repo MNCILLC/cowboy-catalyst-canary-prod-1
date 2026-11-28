@@ -6,7 +6,7 @@ import { authorizeCheckTest } from '~/lib/warehouse/check-test-server';
 import { warehouseCheckoutOriginAllowed, warehousePreviewEnabled } from '~/lib/warehouse/config';
 import { WarehouseError } from '~/lib/warehouse/policy';
 import { readSubmissionRecovery } from '~/lib/warehouse/recovery';
-import { warehousePaymentMediaType } from '~/lib/warehouse/test-provider-normal';
+import { testProviderHash, warehousePaymentMediaType } from '~/lib/warehouse/test-provider-normal';
 import { authorizeWarehousePayment } from '~/lib/warehouse/test-provider-normal-server';
 import { authorizeTestProvider } from '~/lib/warehouse/test-provider-server';
 import { validateWarehouseCheckout } from '~/lib/warehouse/validation';
@@ -79,6 +79,23 @@ const inputSchema = z
   })
   .strict();
 
+async function readValidationRequest(req: NextRequest) {
+  if (Number(req.headers.get('content-length') ?? 0) > 65536)
+    throw new WarehouseValidationError('Invalid validation request.', 400, 'INVALID_REQUEST');
+
+  const raw = await req.text();
+
+  if (raw.length > 65536)
+    throw new WarehouseValidationError('Invalid validation request.', 400, 'INVALID_REQUEST');
+
+  const input = inputSchema.parse(JSON.parse(raw));
+
+  if ([input.payment, input.checkTest, input.testProvider].filter(Boolean).length > 1)
+    throw new WarehouseValidationError('Choose one payment authorization.', 400, 'INVALID_REQUEST');
+
+  return input;
+}
+
 function usesPaymentContract(req: NextRequest, input: z.infer<typeof inputSchema>) {
   if (input.payment) return true;
   if (
@@ -129,6 +146,21 @@ export async function POST(req: NextRequest) {
     );
 
   const headers = cors(origin || 'null');
+  let stage = 'request';
+  let submission: z.infer<typeof inputSchema>['submission'];
+
+  function rejection<T extends { code: string; message: string }>(status: number, body: T) {
+    // eslint-disable-next-line no-console -- Server-side checkout diagnostics omit request bodies and credentials.
+    console.warn('Warehouse checkout validation rejected', {
+      stage,
+      status,
+      code: body.code,
+      message: body.message,
+      snapshotHash: submission ? testProviderHash(submission) : null,
+    });
+
+    return NextResponse.json(body, { status, headers });
+  }
 
   try {
     const authorization = req.headers.get('authorization');
@@ -139,36 +171,24 @@ export async function POST(req: NextRequest) {
         401,
         'UNAUTHORIZED',
       );
-    if (Number(req.headers.get('content-length') ?? 0) > 65536)
-      throw new WarehouseValidationError('Invalid validation request.', 400, 'INVALID_REQUEST');
 
-    const raw = await req.text();
+    const input = await readValidationRequest(req);
 
-    if (raw.length > 65536)
-      throw new WarehouseValidationError('Invalid validation request.', 400, 'INVALID_REQUEST');
-
-    const input = inputSchema.parse(JSON.parse(raw));
-
-    if ([input.payment, input.checkTest, input.testProvider].filter(Boolean).length > 1)
-      throw new WarehouseValidationError(
-        'Choose one payment authorization.',
-        400,
-        'INVALID_REQUEST',
-      );
+    submission = input.submission;
+    stage = 'recovery';
 
     if (await readSubmissionRecovery(authorization.slice(7), origin, input.cartId, input.revision))
-      return NextResponse.json(
-        {
-          version: 1,
-          cartId: input.cartId,
-          revision: input.revision,
-          code: 'SUBMISSION_REVIEW_REQUIRED',
-          recovery: { status: 'review_required' },
-          message:
-            'An order attempt has been recorded. Do not submit again. Contact the store to confirm its outcome.',
-        },
-        { status: 409, headers },
-      );
+      return rejection(409, {
+        version: 1,
+        cartId: input.cartId,
+        revision: input.revision,
+        code: 'SUBMISSION_REVIEW_REQUIRED',
+        recovery: { status: 'review_required' },
+        message:
+          'An order attempt has been recorded. Do not submit again. Contact the store to confirm its outcome.',
+      });
+
+    stage = submission ? 'submission-validation' : 'warehouse-validation';
 
     const result = await validateWarehouseCheckout(
       authorization.slice(7),
@@ -187,6 +207,11 @@ export async function POST(req: NextRequest) {
       warehouseId: result.warehouse.id,
       submission: input.submission,
     };
+
+    stage =
+      input.payment || input.checkTest || input.testProvider
+        ? 'payment-claim'
+        : 'payment-authorization';
 
     if (usesPaymentContract(req, input)) {
       const payment = await authorizeWarehousePayment(scope, input.payment);
@@ -230,6 +255,6 @@ export async function POST(req: NextRequest) {
       message = 'Invalid validation request.';
     }
 
-    return NextResponse.json({ code, message }, { status, headers });
+    return rejection(status, { code, message });
   }
 }

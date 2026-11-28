@@ -1,5 +1,6 @@
 /* eslint-disable no-underscore-dangle -- Isolated source loader; all external dependencies forbidden. */
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
@@ -17,7 +18,7 @@ function load(name) {
   cache.set(name, mod);
   mod.require = (id) => {
     if (id === 'server-only') return {};
-    if (id === 'node:crypto') return require('node:crypto');
+    if (id === 'node:crypto' || id === 'node:util') return require(id);
     if (id === 'zod') return { z };
     if (id === '@upstash/redis')
       return {
@@ -198,6 +199,7 @@ test('route returns bounded recovery before converted-cart lookup and before gra
     },
     '~/lib/warehouse/test-provider-normal': {
       warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+      testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
     },
     '~/lib/warehouse/test-provider-normal-server': {
       authorizeWarehousePayment: () => {

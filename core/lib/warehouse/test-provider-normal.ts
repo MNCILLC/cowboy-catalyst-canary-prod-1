@@ -21,6 +21,18 @@ const policySchema = z.object({
   testMode: z.literal(true),
   allowLocalCheck: z.boolean().optional(),
   allowHostedSandboxCheck: z.boolean().optional(),
+  localCardPreview: z
+    .object({
+      v3Id: z.string().min(1).max(128),
+      methodId: z
+        .string()
+        .min(1)
+        .max(128)
+        .refine((id) => !['cheque', 'bigpaypay'].includes(id)),
+      gatewayId: z.string().min(1).max(128),
+    })
+    .strict()
+    .optional(),
   storeHash: z.string().min(1),
   channelId: z.number().int().positive(),
   origins: z.array(originSchema).min(1),
