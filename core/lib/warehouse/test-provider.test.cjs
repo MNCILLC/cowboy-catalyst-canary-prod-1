@@ -944,6 +944,58 @@ test('hosted standard card preview is scoped, default-off and grant-only', async
   assert.equal(attempts, 0);
 });
 
+test('hosted card submission needs a fresh grant under the current policy and both discovery sources', async () => {
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { ...input(), origin: sandboxOrigin };
+  const { methodId, graphqlId, v3Id } = load('test-provider-normal').bigCommercePaymentsCard;
+  const cardRow = { id: v3Id, type: 'card', test_mode: false };
+  channelPage = () => channelResponse([graphqlId]);
+  acceptedCardRows = [cardRow];
+  const offer = async () =>
+    (await authorizeWarehousePayment(scope)).paymentAuthorizations.find(
+      (g) => g.methodId === methodId,
+    );
+  const claim = (grant, overrides = {}) =>
+    authorizeWarehousePayment(
+      { ...scope, submission: submissionSnapshot(current) },
+      {
+        token: grant.token,
+        methodId,
+        gatewayId: null,
+        usesStoredInstrument: false,
+        shouldSaveInstrument: false,
+        ...overrides,
+      },
+    );
+  const blocked = { code: 'TEST_PROVIDER_BLOCKED' };
+
+  setupNormal({ origins: [sandboxOrigin], allowHostedSandboxCardPreview: true });
+  const preview = await offer();
+  assert.equal(preview.allowSubmission, undefined);
+  await assert.rejects(claim(preview), blocked);
+
+  setupNormal({ origins: [sandboxOrigin], allowHostedSandboxCardSubmission: true });
+  const grant = await offer();
+  assert.equal(grant.allowSubmission, true);
+  assert.equal(grant.gatewayId, null);
+  await assert.rejects(claim(preview), blocked);
+  await assert.rejects(claim(grant, { methodId: 'bigcommerce_payments' }), blocked);
+  await assert.rejects(claim(grant, { gatewayId: 'other' }), blocked);
+  channelPage = () => channelResponse([]);
+  await assert.rejects(claim(grant), blocked);
+  channelPage = () => channelResponse([graphqlId]);
+  acceptedCardRows = [];
+  await assert.rejects(claim(grant), blocked);
+  acceptedCardRows = [cardRow];
+  setupNormal({ origins: [sandboxOrigin], allowHostedSandboxCardPreview: true });
+  await assert.rejects(claim(grant), blocked);
+  assert.equal(attempts, 0);
+
+  setupNormal({ origins: [sandboxOrigin], allowHostedSandboxCardSubmission: true });
+  assert.equal((await claim(await offer())).paymentClaimed, true);
+  assert.equal(attempts, 1);
+});
+
 test('standard card preview requires both channel discovery and cart acceptance and excludes wallets', async () => {
   deploymentMode = 'development';
   // The observed card was offered without a Test provider on the same checkout.

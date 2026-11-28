@@ -69,7 +69,9 @@ function normalWarehouse(
   if (
     (configuration.mode !== 'staging' && configuration.mode !== 'development') ||
     (policy.allowLocalCheck && configuration.mode !== 'development') ||
-    ((policy.allowHostedSandboxCheck || policy.allowHostedSandboxCardPreview) &&
+    ((policy.allowHostedSandboxCheck ||
+      policy.allowHostedSandboxCardPreview ||
+      policy.allowHostedSandboxCardSubmission) &&
       (configuration.mode !== 'staging' ||
         !isSandboxCowboy(configuration) ||
         input.origin !== 'https://sandboxcatalystcheckout.mncillc.com')) ||
@@ -127,11 +129,15 @@ function cardMappingForRequest(
   attempt?: WarehousePaymentClaim,
 ): NormalTestProviderPolicy['localCardPreview'] {
   if (legacy) return undefined;
-  if (mode === 'staging')
-    return policy.allowHostedSandboxCardPreview && !attempt ? bigCommercePaymentsCard : undefined;
-  if (mode !== 'development') return undefined;
 
-  const mapping = policy.localCardPreview;
+  let mapping = mode === 'development' ? policy.localCardPreview : undefined;
+
+  if (
+    mode === 'staging' &&
+    (policy.allowHostedSandboxCardPreview || policy.allowHostedSandboxCardSubmission)
+  ) {
+    mapping = { ...bigCommercePaymentsCard, allowClaim: policy.allowHostedSandboxCardSubmission };
+  }
 
   if (!attempt) return mapping;
 
@@ -154,7 +160,7 @@ async function enabledMethods(
   const usingStandardCard = mapping?.gatewayId === null;
   let available = await nativeSandboxMethods(policy, usingStandardCard, attempt);
 
-  // The hosted card preview requires its own discovery even when hosted Check is off.
+  // The standard card requires its own discovery even when hosted Check is off.
   const filterSandboxMethods =
     mode === 'development' ? isSandboxCowboy(policy) : policy.allowHostedSandboxCheck;
 
@@ -173,7 +179,10 @@ async function enabledMethods(
   if (mapping) {
     const card = await readCheckoutCardMethod(checkout.id, mapping);
 
-    if (card) available.push(card);
+    if (card) {
+      if (policy.allowHostedSandboxCardSubmission) card.allowSubmission = true;
+      available.push(card);
+    }
   }
 
   return available;

@@ -30,6 +30,7 @@ const policySchema = z.object({
   allowLocalCheck: z.boolean().optional(),
   allowHostedSandboxCheck: z.boolean().optional(),
   allowHostedSandboxCardPreview: z.boolean().optional(),
+  allowHostedSandboxCardSubmission: z.boolean().optional(),
   localCardPreview: z
     .union([
       z
@@ -129,6 +130,7 @@ export interface WarehousePaymentMethod {
   methodId: string;
   gatewayId: string | null;
   testMode?: true;
+  allowSubmission?: true;
 }
 
 export interface WarehousePaymentClaim {
