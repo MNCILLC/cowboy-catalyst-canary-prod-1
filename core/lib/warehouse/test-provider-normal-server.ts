@@ -271,7 +271,13 @@ export async function authorizeWarehousePayment(
     attempt,
   );
 
-  if (configuration.mode === 'development' && isSandboxCowboy(configuration)) {
+  // normalWarehouse has already checked the store, channel and origin for the hosted opt-in.
+  const useChannelDiscovery =
+    configuration.mode === 'development'
+      ? isSandboxCowboy(configuration)
+      : policy.allowHostedSandboxCheck;
+
+  if (useChannelDiscovery) {
     const { discoverSandboxPaymentMethods } = await import('./sandbox-payment-discovery');
     const discovered = await discoverSandboxPaymentMethods(policy.channelId, binding.currency);
 

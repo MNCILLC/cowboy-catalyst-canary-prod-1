@@ -717,6 +717,79 @@ test('hosted Sandbox Cowboy grants require explicit scope, test mode and a valid
   assert.equal(attempts, 0);
 });
 
+test('hosted Powell discovery filters each mapped grant only when hosted Check is enabled', async () => {
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { origins: [sandboxOrigin] };
+  const request = { ...input(), origin: sandboxOrigin };
+  let discoveryReads = 0;
+  let visibleIds = [];
+
+  offlineCheckEnabled = true;
+
+  channelPage = ({ channelId }) => {
+    assert.equal(channelId, String(policy.channelId));
+    discoveryReads += 1;
+
+    return channelResponse([...visibleIds, ...discoveryOnly]);
+  };
+
+  setupNormal({ ...scope, allowHostedSandboxCheck: false });
+
+  const off = await authorizeWarehousePayment(request);
+
+  assert.deepEqual(
+    off.paymentAuthorizations.map((grant) => grant.methodId),
+    ['bigpaypay'],
+  );
+  assert.equal(discoveryReads, 0);
+
+  setupNormal({ ...scope, allowHostedSandboxCheck: true });
+
+  const snapshot = submissionSnapshot(current);
+  const expectedBinding = {
+    origin: sandboxOrigin,
+    cartId: current.id,
+    revision: request.revision,
+    warehouseId: 'powell',
+    customerId: current.cart.customer_id,
+    currency: 'USD',
+    snapshotHash: normal.testProviderHash(snapshot),
+  };
+
+  assert.equal(snapshot.grandTotal, 50);
+  assert.equal(snapshot.consignments[0].pickupMethodId, 83);
+
+  for (const [ids, expectedMethods] of [
+    [
+      ['bigpaypay.credit_card', 'bigcommerce_offline.cheque'],
+      ['bigpaypay', 'cheque'],
+    ],
+    [['bigpaypay.credit_card'], ['bigpaypay']],
+    [['bigcommerce_offline.cheque'], ['cheque']],
+    [[], []],
+  ]) {
+    visibleIds = ids;
+
+    const { paymentAuthorizations } = await authorizeWarehousePayment(request);
+
+    assert.deepEqual(
+      paymentAuthorizations.map((grant) => grant.methodId),
+      expectedMethods,
+    );
+
+    for (const { methodId, gatewayId, token } of paymentAuthorizations) {
+      const payload = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString('utf8'));
+
+      assert.equal(gatewayId, null);
+      assert.equal(payload.purpose, JSON.stringify(['warehouse-payment-v1', methodId, null]));
+      assert.deepEqual(payload.binding, expectedBinding);
+    }
+  }
+
+  assert.equal(discoveryReads, 4);
+  assert.equal(attempts, 0);
+});
+
 test('local Check and card grants are method-bound and share one attempt per cart', async () => {
   deploymentMode = 'development';
   offlineCheckEnabled = true;
