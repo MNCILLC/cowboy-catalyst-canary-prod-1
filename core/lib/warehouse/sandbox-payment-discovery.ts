@@ -3,6 +3,8 @@ import 'server-only';
 import { client } from '~/client';
 import { graphql } from '~/client/graphql';
 
+import { bigCommercePaymentsCard } from './test-provider-normal';
+
 const paymentMethodsQuery = graphql(`
   query WarehouseSandboxPaymentMethods($after: String) {
     site {
@@ -29,6 +31,7 @@ const paymentMethodsQuery = graphql(`
 const sdkMethodIds = new Map([
   ['bigcommerce_offline.cheque', 'cheque'],
   ['bigpaypay.credit_card', 'bigpaypay'],
+  [bigCommercePaymentsCard.graphqlId, bigCommercePaymentsCard.methodId],
 ]);
 
 export async function discoverSandboxPaymentMethods(channelId: number, cartCurrency: string) {
@@ -69,7 +72,7 @@ export async function discoverSandboxPaymentMethods(channelId: number, cartCurre
       after = endCursor;
     }
   } catch {
-    // An incomplete channel read cannot establish eligibility for either mapped method.
+    // An incomplete channel read cannot establish eligibility for a mapped method.
     return new Set<string>();
   }
 }

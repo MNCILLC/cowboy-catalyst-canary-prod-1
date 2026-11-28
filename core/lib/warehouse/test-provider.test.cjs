@@ -43,6 +43,7 @@ let deploymentMode;
 let providerMutate;
 let attemptClient;
 let acceptedCardRows;
+let acceptedMethodReads;
 let channelPage;
 const discoveryOnly = [
   'bigcommerce.store_credit',
@@ -86,6 +87,7 @@ function load(name) {
         warehouseApi: async (endpoint) => {
           if (endpoint.startsWith('payments/methods?')) {
             assert.equal(endpoint, `payments/methods?checkout_id=${current.id}`);
+            acceptedMethodReads += 1;
             assert.ok(acceptedCardRows, 'The preview lookup must be explicitly configured');
 
             return structuredClone(acceptedCardRows);
@@ -168,6 +170,7 @@ beforeEach(() => {
   providerMutate = undefined;
   attemptClient = undefined;
   acceptedCardRows = undefined;
+  acceptedMethodReads = 0;
   channelPage = () => channelResponse(channelMethodIds);
   deploymentMode = 'staging';
   offlineCheckEnabled = false;
@@ -851,6 +854,213 @@ const localCardMapping = {
   methodId: 'fixture-card',
   gatewayId: 'fixture-gateway',
 };
+
+const standardCardMapping = {
+  v3Id: 'bigcommerce_payments.card',
+  methodId: 'bigcommerce_payments_creditcards',
+  gatewayId: null,
+};
+
+test('standard card preview requires both channel discovery and cart acceptance and excludes wallets', async () => {
+  deploymentMode = 'development';
+  // The observed card was offered without a Test provider on the same checkout.
+  providerMode = 'missing';
+  setupNormal({ localCardPreview: standardCardMapping });
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const graphId = 'bigcommerce_payments.credit_card';
+  const walletIds = [
+    'bigcommerce_payments.paypal',
+    'bigcommerce_payments.venmo',
+    'bigcommerce_payments.paypalcredit',
+  ];
+  const walletRows = walletIds.map((id) => ({ id, type: 'paypal', test_mode: false }));
+  const cardRow = { id: standardCardMapping.v3Id, type: 'card', test_mode: false };
+  const expectedChannel = String(current.cart.channel_id);
+
+  for (const [listed, accepted] of [
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ]) {
+    channelPage = ({ channelId }) => {
+      assert.equal(channelId, expectedChannel);
+
+      return channelResponse(listed ? [...walletIds, graphId] : walletIds);
+    };
+
+    acceptedCardRows = accepted ? [...walletRows, cardRow] : walletRows;
+
+    const before = acceptedMethodReads;
+    const { paymentAuthorizations: grants } = await authorizeWarehousePayment(input());
+
+    assert.equal(acceptedMethodReads - before, listed ? 1 : 0);
+    assert.deepEqual(
+      grants.map(({ methodId, gatewayId }) => [methodId, gatewayId]),
+      listed && accepted ? [[standardCardMapping.methodId, null]] : [],
+    );
+
+    if (grants.length) {
+      const [grant] = grants;
+      const payload = JSON.parse(Buffer.from(grant.token.split('.')[0], 'base64url').toString());
+
+      assert.equal(grant.testMode, undefined);
+      assert.equal(
+        payload.purpose,
+        JSON.stringify(['warehouse-payment-v1', standardCardMapping.methodId, null]),
+      );
+      assert.deepEqual(payload.binding, {
+        origin,
+        cartId: current.id,
+        revision: policy.revision,
+        warehouseId: 'powell',
+        customerId: current.cart.customer_id,
+        currency: 'USD',
+        snapshotHash: normal.testProviderHash(submissionSnapshot(current)),
+      });
+    }
+  }
+
+  assert.equal(validations, 4);
+  assert.equal(attempts, 0);
+});
+
+test('standard card preview fails closed on missing evidence, wrong row type, ambiguous rows or wrong currency', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({
+    allowLocalCheck: true,
+    localCardPreview: standardCardMapping,
+    currencies: ['USD', 'CAD'],
+  });
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const offered = async () =>
+    (await authorizeWarehousePayment(input())).paymentAuthorizations.map((g) => g.methodId);
+  const graphIds = [...channelMethodIds, 'bigcommerce_payments.credit_card'];
+  const cardRow = { id: standardCardMapping.v3Id, type: 'card', test_mode: false };
+
+  channelPage = () => channelResponse(graphIds);
+
+  for (const rows of [
+    undefined,
+    [cardRow, cardRow],
+    [{ ...cardRow, type: 'paypal' }],
+    [{ ...cardRow, id: 'bigcommerce_payments.credit_card' }],
+  ]) {
+    acceptedCardRows = rows;
+    assert.deepEqual(await offered(), ['bigpaypay', 'cheque']);
+  }
+
+  acceptedCardRows = [cardRow];
+  assert.deepEqual(await offered(), ['bigpaypay', 'cheque', standardCardMapping.methodId]);
+  providerMode = 'error';
+  assert.deepEqual(await offered(), [standardCardMapping.methodId]);
+  current.cart.currency.code = 'CAD';
+  assert.deepEqual(await offered(), []);
+  current.cart.currency.code = 'USD';
+
+  channelPage = () => {
+    throw new Error('channel unavailable');
+  };
+
+  assert.deepEqual(await offered(), []);
+  validationError = new Error('Insufficient stock at Powell');
+  await assert.rejects(offered, /Insufficient stock/);
+  validationError = undefined;
+
+  channelPage = () => {
+    current.grand_total += 1;
+
+    return channelResponse(graphIds);
+  };
+
+  await assert.rejects(offered, /checkout details changed/i);
+  assert.equal(attempts, 0);
+});
+
+test('standard card grants are local; fixture configuration cannot alias BigCommerce Payments', async () => {
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+
+  channelPage = () => channelResponse([...channelMethodIds, 'bigcommerce_payments.credit_card']);
+  acceptedCardRows = [{ id: standardCardMapping.v3Id, type: 'card', test_mode: false }];
+  setupNormal({ localCardPreview: standardCardMapping });
+
+  const offers = async (legacy = false) =>
+    (await authorizeWarehousePayment(input(), undefined, legacy)).paymentAuthorizations.map(
+      (g) => g.methodId,
+    );
+
+  assert.deepEqual(await offers(), ['bigpaypay']);
+  deploymentMode = 'development';
+  assert.deepEqual(await offers(true), ['bigpaypay']);
+  setupNormal();
+  assert.deepEqual(await offers(), ['bigpaypay']);
+  assert.equal(acceptedMethodReads, 0);
+
+  for (const change of [
+    { ...standardCardMapping, allowClaim: 'true' },
+    { ...standardCardMapping, gatewayId: 'fixture-gateway' },
+    { ...localCardMapping, v3Id: standardCardMapping.v3Id },
+    { ...localCardMapping, methodId: 'bigcommerce_payments_venmo' },
+  ]) {
+    setupNormal({ localCardPreview: change });
+    await assert.rejects(offers, { code: 'TEST_PROVIDER_BLOCKED' });
+  }
+
+  assert.equal(attempts, 0);
+});
+
+test('a standard card claim requires the local opt-in and current GraphQL and V3 card evidence', async () => {
+  deploymentMode = 'development';
+  providerMode = 'missing';
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const graphId = 'bigcommerce_payments.credit_card';
+  const row = { id: standardCardMapping.v3Id, type: 'card', test_mode: false };
+
+  setupNormal({ localCardPreview: standardCardMapping });
+
+  const scope = { ...input(), submission: submissionSnapshot(current) };
+  const offer = async () => (await authorizeWarehousePayment(scope)).paymentAuthorizations[0];
+  const attemptCard = (offered, changes = {}) =>
+    authorizeWarehousePayment(scope, {
+      token: offered.token,
+      methodId: offered.methodId,
+      gatewayId: null,
+      usesStoredInstrument: false,
+      shouldSaveInstrument: false,
+      ...changes,
+    });
+
+  channelPage = () => channelResponse([graphId]);
+  acceptedCardRows = [row];
+  await assert.rejects(attemptCard(await offer()), { code: 'TEST_PROVIDER_BLOCKED' });
+
+  setupNormal({ localCardPreview: { ...standardCardMapping, allowClaim: true } });
+
+  const grant = await offer();
+
+  channelPage = () => channelResponse(['bigcommerce_payments.paypal']);
+  await assert.rejects(attemptCard(grant), { code: 'TEST_PROVIDER_BLOCKED' });
+  channelPage = () => channelResponse([graphId]);
+  acceptedCardRows = [];
+  await assert.rejects(attemptCard(grant), { code: 'TEST_PROVIDER_BLOCKED' });
+  acceptedCardRows = [row];
+  await assert.rejects(attemptCard(grant, { gatewayId: 'wallet' }), {
+    code: 'TEST_PROVIDER_BLOCKED',
+  });
+  await assert.rejects(attemptCard(grant, { methodId: 'bigcommerce_payments' }), {
+    code: 'TEST_PROVIDER_BLOCKED',
+  });
+  deploymentMode = 'staging';
+  await assert.rejects(attemptCard(grant), { code: 'TEST_PROVIDER_BLOCKED' });
+  assert.equal(attempts, 0);
+  deploymentMode = 'development';
+  assert.equal((await attemptCard(grant)).paymentClaimed, true);
+  assert.equal(attempts, 1);
+});
 
 test('local discovery grants only the two verified SDK IDs and rechecks a removed method before writing', async () => {
   deploymentMode = 'development';

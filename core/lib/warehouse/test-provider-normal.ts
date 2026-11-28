@@ -5,6 +5,14 @@ import { z } from 'zod';
 
 import { testProviderDenied } from './test-provider';
 
+// Observed together on a USD checkout. The standard SDK card form has no gateway ID.
+export const bigCommercePaymentsCard = {
+  graphqlId: 'bigcommerce_payments.credit_card',
+  v3Id: 'bigcommerce_payments.card',
+  methodId: 'bigcommerce_payments_creditcards',
+  gatewayId: null,
+} as const;
+
 const originSchema = z
   .string()
   .url()
@@ -22,17 +30,35 @@ const policySchema = z.object({
   allowLocalCheck: z.boolean().optional(),
   allowHostedSandboxCheck: z.boolean().optional(),
   localCardPreview: z
-    .object({
-      v3Id: z.string().min(1).max(128),
-      methodId: z
-        .string()
-        .min(1)
-        .max(128)
-        .refine((id) => !['cheque', 'bigpaypay'].includes(id)),
-      gatewayId: z.string().min(1).max(128),
-      allowClaim: z.boolean().optional(),
-    })
-    .strict()
+    .union([
+      z
+        .object({
+          v3Id: z.literal(bigCommercePaymentsCard.v3Id),
+          methodId: z.literal(bigCommercePaymentsCard.methodId),
+          gatewayId: z.null(),
+          allowClaim: z.boolean().optional(),
+        })
+        .strict(),
+      z
+        .object({
+          v3Id: z
+            .string()
+            .min(1)
+            .max(128)
+            .refine((id) => !id.startsWith('bigcommerce_payments.')),
+          methodId: z
+            .string()
+            .min(1)
+            .max(128)
+            .refine(
+              (id) =>
+                !['cheque', 'bigpaypay'].includes(id) && !id.startsWith('bigcommerce_payments'),
+            ),
+          gatewayId: z.string().min(1).max(128),
+          allowClaim: z.boolean().optional(),
+        })
+        .strict(),
+    ])
     .optional(),
   storeHash: z.string().min(1),
   channelId: z.number().int().positive(),
