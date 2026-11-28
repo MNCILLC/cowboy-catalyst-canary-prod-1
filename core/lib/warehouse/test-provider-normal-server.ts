@@ -69,7 +69,7 @@ function normalWarehouse(
   if (
     (configuration.mode !== 'staging' && configuration.mode !== 'development') ||
     (policy.allowLocalCheck && configuration.mode !== 'development') ||
-    (policy.allowHostedSandboxCheck &&
+    ((policy.allowHostedSandboxCheck || policy.allowHostedSandboxCardPreview) &&
       (configuration.mode !== 'staging' ||
         !isSandboxCowboy(configuration) ||
         input.origin !== 'https://sandboxcatalystcheckout.mncillc.com')) ||
@@ -100,6 +100,9 @@ async function nativeSandboxMethods(
 
   if (attempt?.methodId === 'cheque' && !checkEnabled)
     throw testProviderDenied('Check is unavailable.');
+  // Hosted Check requires a verified Test provider; the card preview uses GraphQL and V3.
+  if (usingStandardCard && policy.allowHostedSandboxCheck && !methods.testProvider) return [];
+
   if (
     !methods.testProvider &&
     (policy.allowHostedSandboxCheck ||
@@ -117,6 +120,29 @@ async function nativeSandboxMethods(
   return available;
 }
 
+function cardMappingForRequest(
+  policy: NormalTestProviderPolicy,
+  mode: ReturnType<typeof getWarehouseConfiguration>['mode'],
+  legacy: boolean,
+  attempt?: WarehousePaymentClaim,
+): NormalTestProviderPolicy['localCardPreview'] {
+  if (legacy) return undefined;
+  if (mode === 'staging')
+    return policy.allowHostedSandboxCardPreview && !attempt ? bigCommercePaymentsCard : undefined;
+  if (mode !== 'development') return undefined;
+
+  const mapping = policy.localCardPreview;
+
+  if (!attempt) return mapping;
+
+  return mapping?.allowClaim &&
+    isSandboxCowboy(policy) &&
+    attempt.methodId === mapping.methodId &&
+    attempt.gatewayId === mapping.gatewayId
+    ? mapping
+    : undefined;
+}
+
 async function enabledMethods(
   policy: NormalTestProviderPolicy,
   checkout: TestCheckout,
@@ -124,13 +150,11 @@ async function enabledMethods(
   legacy: boolean,
   attempt?: WarehousePaymentClaim,
 ) {
-  const mapping = mode === 'development' && !legacy ? policy.localCardPreview : undefined;
-  const usingStandardCard =
-    mapping?.gatewayId === null &&
-    (!attempt || (attempt.methodId === mapping.methodId && attempt.gatewayId === null));
+  const mapping = cardMappingForRequest(policy, mode, legacy, attempt);
+  const usingStandardCard = mapping?.gatewayId === null;
   let available = await nativeSandboxMethods(policy, usingStandardCard, attempt);
 
-  // normalWarehouse has already checked the store, channel and origin for hosted Check.
+  // The hosted card preview requires its own discovery even when hosted Check is off.
   const filterSandboxMethods =
     mode === 'development' ? isSandboxCowboy(policy) : policy.allowHostedSandboxCheck;
 
@@ -143,18 +167,11 @@ async function enabledMethods(
 
     if (filterSandboxMethods)
       available = available.filter((method) => discovered.has(method.methodId));
-    if (usingStandardCard && !discovered.has(mapping.methodId)) return available;
+    if (usingStandardCard && !discovered.has(bigCommercePaymentsCard.methodId)) return available;
   }
 
-  if (
-    mapping &&
-    (!attempt ||
-      (mapping.allowClaim === true &&
-        isSandboxCowboy(policy) &&
-        attempt.methodId === mapping.methodId &&
-        attempt.gatewayId === mapping.gatewayId))
-  ) {
-    const card = await readLocalCardMethod(checkout.id, mapping);
+  if (mapping) {
+    const card = await readCheckoutCardMethod(checkout.id, mapping);
 
     if (card) available.push(card);
   }
@@ -166,7 +183,7 @@ const acceptedCardsSchema = z.array(
   z.object({ id: z.string(), type: z.string(), test_mode: z.boolean() }),
 );
 
-async function readLocalCardMethod(
+async function readCheckoutCardMethod(
   cartId: string,
   mapping: NonNullable<NormalTestProviderPolicy['localCardPreview']>,
 ): Promise<WarehousePaymentMethod | undefined> {

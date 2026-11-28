@@ -861,6 +861,89 @@ const standardCardMapping = {
   gatewayId: null,
 };
 
+test('hosted standard card preview is scoped, default-off and grant-only', async () => {
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { ...input(), origin: sandboxOrigin };
+  const setup = (options) => setupNormal({ origins: [origin, sandboxOrigin], ...options });
+  const offers = async () => (await authorizeWarehousePayment(scope)).paymentAuthorizations;
+  const graphId = 'bigcommerce_payments.credit_card';
+  const walletId = 'bigcommerce_payments.paypal';
+  const walletRow = { id: walletId, type: 'paypal', test_mode: false };
+  const cardRow = { id: standardCardMapping.v3Id, type: 'card', test_mode: false };
+  const visibleIds = [graphId, walletId];
+
+  channelPage = () => channelResponse(visibleIds);
+  acceptedCardRows = [cardRow, walletRow];
+
+  for (const options of [{}, { allowHostedSandboxCardPreview: false }]) {
+    setup(options);
+    assert.deepEqual(
+      (await offers()).map((g) => g.methodId),
+      ['bigpaypay'],
+    );
+  }
+
+  assert.equal(acceptedMethodReads, 0);
+  // Even a saved local claim opt-in must not make this hosted preview redeemable.
+  setup({
+    allowHostedSandboxCardPreview: true,
+    localCardPreview: { ...standardCardMapping, allowClaim: true },
+  });
+  providerMode = 'missing';
+
+  const grants = await offers();
+
+  assert.deepEqual(
+    grants.map(({ methodId, gatewayId }) => [methodId, gatewayId]),
+    [[standardCardMapping.methodId, null]],
+  );
+
+  const attempt = {
+    methodId: standardCardMapping.methodId,
+    gatewayId: null,
+    token: grants[0].token,
+    usesStoredInstrument: false,
+    shouldSaveInstrument: false,
+  };
+
+  providerMode = 'test';
+  await assert.rejects(
+    authorizeWarehousePayment({ ...scope, submission: submissionSnapshot(current) }, attempt),
+    { code: 'TEST_PROVIDER_BLOCKED' },
+  );
+  await assert.rejects(authorizeWarehousePayment({ ...scope, origin }), {
+    code: 'TEST_PROVIDER_BLOCKED',
+  });
+
+  const legacy = await authorizeTestProvider(scope);
+
+  assert.equal(legacy.testProviderAuthorization.methodId, 'bigpaypay');
+  assert.equal(acceptedMethodReads, 1);
+
+  acceptedCardRows = [walletRow];
+  assert.deepEqual(
+    (await offers()).map((g) => g.methodId),
+    ['bigpaypay'],
+  );
+  acceptedCardRows = [cardRow, walletRow];
+  channelPage = () => channelResponse([walletId]);
+  assert.deepEqual(
+    (await offers()).map((g) => g.methodId),
+    ['bigpaypay'],
+  );
+  assert.equal(acceptedMethodReads, 2);
+
+  setup({ allowHostedSandboxCardPreview: true, allowHostedSandboxCheck: true });
+  providerMode = 'live';
+  offlineCheckEnabled = true;
+  channelPage = () => channelResponse([graphId, ...channelMethodIds]);
+  assert.deepEqual(
+    (await offers()).map((g) => g.methodId),
+    [standardCardMapping.methodId],
+  );
+  assert.equal(attempts, 0);
+});
+
 test('standard card preview requires both channel discovery and cart acceptance and excludes wallets', async () => {
   deploymentMode = 'development';
   // The observed card was offered without a Test provider on the same checkout.
@@ -980,7 +1063,7 @@ test('standard card preview fails closed on missing evidence, wrong row type, am
   assert.equal(attempts, 0);
 });
 
-test('standard card grants are local; fixture configuration cannot alias BigCommerce Payments', async () => {
+test('local preview settings alone cannot issue a hosted card grant or alias BigCommerce Payments', async () => {
   const { authorizeWarehousePayment } = load('test-provider-normal-server');
 
   channelPage = () => channelResponse([...channelMethodIds, 'bigcommerce_payments.credit_card']);

@@ -29,6 +29,7 @@ const policySchema = z.object({
   testMode: z.literal(true),
   allowLocalCheck: z.boolean().optional(),
   allowHostedSandboxCheck: z.boolean().optional(),
+  allowHostedSandboxCardPreview: z.boolean().optional(),
   localCardPreview: z
     .union([
       z
