@@ -111,6 +111,7 @@ export async function exchangeCheckoutHandoff(
       issuer: 'bc/apps',
       audience: clientId,
       maxTokenAge: '15m',
+      clockTolerance: 1,
       requiredClaims: ['iat', 'exp', 'store_hash', 'operation', 'customer'],
     });
     const customer = payload.customer;

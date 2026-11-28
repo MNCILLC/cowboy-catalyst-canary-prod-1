@@ -590,7 +590,7 @@ test('one-click initialization binds a verified shopper to the current cart and 
     return new URLSearchParams(dest.hash.slice(1)).get('warehouseHandoff');
   }
 
-  const sign = (user, secret = appSecret) =>
+  const sign = (user, { secret = appSecret, issuedAt } = {}) =>
     new SignJWT({
       operation: 'current_customer',
       store_hash: signedIn.storeHash,
@@ -599,7 +599,7 @@ test('one-click initialization binds a verified shopper to the current cart and 
       .setProtectedHeader({ alg: 'HS512' })
       .setIssuer('bc/apps')
       .setAudience(appId)
-      .setIssuedAt()
+      .setIssuedAt(issuedAt)
       .setExpirationTime('15m')
       .sign(Buffer.from(secret));
   const proof = await sign(7);
@@ -618,10 +618,28 @@ test('one-click initialization binds a verified shopper to the current cart and 
     );
   }
 
+  await t.test('accepts a token issued 43 ms ahead across a second boundary', async (subtest) => {
+    const issuedAt = Math.floor(Date.now() / 1000) + 1;
+    const handoff = await ticket();
+
+    subtest.mock.timers.enable({ apis: ['Date'], now: issuedAt * 1000 - 43 });
+
+    const tooFarAhead = await sign(7, { issuedAt: issuedAt + 1 });
+
+    assert.equal((await exchange(handoff, { jwt: tooFarAhead })).status, 401);
+
+    const justAcrossBoundary = await sign(7, { issuedAt });
+
+    assert.equal((await exchange(handoff, { jwt: justAcrossBoundary })).status, 200);
+  });
+
   const id = await ticket();
 
   assert.equal((await exchange(id, { jwt: await sign(3) })).status, 409);
-  assert.equal((await exchange(id, { jwt: await sign(7, 'wrong-secret'.repeat(8)) })).status, 401);
+  assert.equal(
+    (await exchange(id, { jwt: await sign(7, { secret: 'wrong-secret'.repeat(8) }) })).status,
+    401,
+  );
   assert.equal((await exchange(id, { cart: randomUUID() })).status, 409);
   assert.equal((await exchange(id, { from: 'https://different.invalid' })).status, 403);
   stock = 0;
