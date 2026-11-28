@@ -3,31 +3,23 @@ import 'server-only';
 import { Redis } from '@upstash/redis';
 
 import { warehouseApi } from './api';
-import type { CheckTestClaim } from './check-test';
 import { getWarehouseConfiguration } from './config';
 import type { Warehouse } from './policy';
 import { submissionReady, submissionSnapshot } from './submission';
-import {
-  claimTestProviderAttempt,
-  type TestProviderClaim,
-  testProviderDenied,
-} from './test-provider';
+import { claimTestProviderAttempt, testProviderDenied } from './test-provider';
 import { readTestPaymentMethods } from './test-provider-method';
 import {
-  normalCheckAuthorization,
-  normalTestProviderAuthorization,
   type NormalTestProviderPolicy,
+  paymentAuthorization,
   readNormalTestProviderPolicy,
   testProviderHash,
-  verifyNormalTestProviderClaim,
+  type WarehousePaymentClaim,
+  type WarehousePaymentMethod,
 } from './test-provider-normal';
 import type { TestCheckout, TestProviderInput } from './test-provider-server';
 import { validateWarehouseCheckout } from './validation';
 
 type SubmissionScope = Omit<TestProviderInput, 'claim' | 'checkClaim'>;
-type PaymentAttempt =
-  | { checkTest: CheckTestClaim; testProvider?: never }
-  | { testProvider: TestProviderClaim; checkTest?: never };
 
 function normalCheckoutEligible(
   checkout: TestCheckout,
@@ -85,18 +77,25 @@ function normalWarehouse(
   return warehouse;
 }
 
-async function enabledMethods(policy: NormalTestProviderPolicy, attempt?: PaymentAttempt) {
+async function enabledMethods(policy: NormalTestProviderPolicy, attempt?: WarehousePaymentClaim) {
   const methods = await readTestPaymentMethods(policy.storeHash);
   const checkEnabled = (policy.allowLocalCheck || policy.allowHostedSandboxCheck) && methods.check;
 
-  if (attempt?.checkTest && !checkEnabled) throw testProviderDenied('Check is unavailable.');
+  if (attempt?.methodId === 'cheque' && !checkEnabled)
+    throw testProviderDenied('Check is unavailable.');
   if (
     !methods.testProvider &&
-    (policy.allowHostedSandboxCheck || attempt?.testProvider || !checkEnabled)
+    (policy.allowHostedSandboxCheck || attempt?.methodId === 'bigpaypay' || !checkEnabled)
   )
     throw testProviderDenied('The Test payment provider could not be verified in test mode.');
 
-  return { card: methods.testProvider, check: checkEnabled };
+  const available: WarehousePaymentMethod[] = [];
+
+  if (methods.testProvider)
+    available.push({ methodId: 'bigpaypay', gatewayId: null, testMode: true });
+  if (checkEnabled) available.push({ methodId: 'cheque', gatewayId: null });
+
+  return available;
 }
 
 function assertPolicyCurrent(
@@ -145,21 +144,23 @@ async function recordAttempt(
 
 // The route authenticates the cart capability and checks recovery before entering here.
 // Offers never consume a claim. Native SDK submission remains outside this backend.
-export async function authorizeNormalTestProvider(
+export async function authorizeWarehousePayment(
   input: SubmissionScope,
-  attempt?: PaymentAttempt,
+  attempt?: WarehousePaymentClaim,
+  legacy = false,
 ) {
   const policy = readNormalTestProviderPolicy(process.env.WAREHOUSE_TEST_PROVIDER_POLICY);
 
   if (!policy) {
     if (attempt) throw testProviderDenied();
 
-    return {};
+    return { paymentAuthorizations: [] };
   }
 
   // Never silently combine the normal policy with a one-cart rehearsal policy.
   if (
-    (attempt?.checkTest && !(policy.allowLocalCheck || policy.allowHostedSandboxCheck)) ||
+    (attempt?.methodId === 'cheque' &&
+      !(policy.allowLocalCheck || policy.allowHostedSandboxCheck)) ||
     process.env.WAREHOUSE_TEST_PROVIDER_AUTHORIZATION ||
     process.env.WAREHOUSE_CHECK_TEST_AUTHORIZATION
   )
@@ -175,7 +176,7 @@ export async function authorizeNormalTestProvider(
   if (!normalCheckoutEligible(checkout, policy, input, warehouse)) {
     if (attempt) throw testProviderDenied();
 
-    return {};
+    return { paymentAuthorizations: [] };
   }
 
   const snapshot = submissionSnapshot(checkout);
@@ -190,16 +191,12 @@ export async function authorizeNormalTestProvider(
     snapshotHash: testProviderHash(snapshot),
   };
   const secret = () => process.env.WAREHOUSE_VALIDATION_SECRET ?? '';
-  const verifyClaim = (choice: PaymentAttempt) =>
-    choice.checkTest
-      ? normalCheckAuthorization(policy, binding, secret(), choice.checkTest)
-      : verifyNormalTestProviderClaim(policy, binding, secret(), choice.testProvider);
 
-  if (attempt) {
-    if (!input.submission || JSON.stringify(input.submission) !== JSON.stringify(snapshot))
-      throw testProviderDenied();
-    verifyClaim(attempt);
-  }
+  if (
+    attempt &&
+    (!input.submission || JSON.stringify(input.submission) !== JSON.stringify(snapshot))
+  )
+    throw testProviderDenied();
 
   // Includes current warehouse revision, location stock and completed fulfillment.
   await validateWarehouseCheckout(
@@ -220,25 +217,27 @@ export async function authorizeNormalTestProvider(
 
   assertPolicyCurrent(policy, configuration);
 
-  if (!attempt)
+  if (!attempt) {
     return {
-      ...(methods.card && {
-        testProviderAuthorization: normalTestProviderAuthorization(policy, binding, secret()),
-      }),
-      ...(methods.check && {
-        checkTestAuthorization: normalCheckAuthorization(policy, binding, secret()),
-      }),
+      paymentAuthorizations: methods.map((method) =>
+        paymentAuthorization(policy, binding, method, secret(), undefined, legacy),
+      ),
     };
+  }
 
-  const authorization = verifyClaim(attempt);
+  const selected = methods.find(
+    (method) => method.methodId === attempt.methodId && method.gatewayId === attempt.gatewayId,
+  );
+
+  if (!selected) throw testProviderDenied('The selected payment method is unavailable.');
+
+  const authorization = paymentAuthorization(policy, binding, selected, secret(), attempt, legacy);
 
   await recordAttempt(
     policy,
     input.cartId,
-    JSON.stringify({ submission: snapshot, methodId: authorization.methodId }),
+    JSON.stringify({ submission: snapshot, methodId: selected.methodId }),
   );
 
-  return authorization.methodId === 'cheque'
-    ? { checkTestAuthorization: authorization, checkTestClaimed: true }
-    : { testProviderAuthorization: authorization, testProviderClaimed: true };
+  return { paymentAuthorizations: [authorization], paymentClaimed: true };
 }

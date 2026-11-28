@@ -16,7 +16,7 @@ import {
   verifyTestProviderClaim,
 } from './test-provider';
 import { assertTestProviderEnabled } from './test-provider-method';
-import { authorizeNormalTestProvider } from './test-provider-normal-server';
+import { authorizeWarehousePayment } from './test-provider-normal-server';
 import { validateWarehouseCheckout } from './validation';
 
 export interface TestCheckout extends SubmissionCheckout {
@@ -82,11 +82,45 @@ export async function authorizeTestProvider(input: TestProviderInput) {
   if (process.env.WAREHOUSE_TEST_PROVIDER_POLICY !== undefined) {
     const { checkClaim, claim, ...scope } = input;
 
-    if (checkClaim && claim) throw testProviderDenied();
+    if (
+      (checkClaim && claim) ||
+      (checkClaim && checkClaim.methodId !== 'cheque') ||
+      (claim && claim.methodId !== 'bigpaypay')
+    )
+      throw testProviderDenied();
 
-    if (checkClaim) return authorizeNormalTestProvider(scope, { checkTest: checkClaim });
+    // Preserve the contract for pinned loaders that predate method-independent claims.
+    const result = await authorizeWarehousePayment(
+      scope,
+      checkClaim
+        ? { ...checkClaim, usesStoredInstrument: false, shouldSaveInstrument: false }
+        : claim,
+      true,
+    );
+    const check = result.paymentAuthorizations.find((grant) => grant.methodId === 'cheque');
+    const card = result.paymentAuthorizations.find((grant) => grant.methodId === 'bigpaypay');
 
-    return authorizeNormalTestProvider(scope, claim && { testProvider: claim });
+    return {
+      ...(check && {
+        checkTestAuthorization: {
+          version: check.version,
+          methodId: 'cheque' as const,
+          token: check.token,
+          expiresAt: check.expiresAt,
+        },
+      }),
+      ...(card && {
+        testProviderAuthorization: {
+          version: card.version,
+          methodId: 'bigpaypay' as const,
+          testMode: true as const,
+          token: card.token,
+          expiresAt: card.expiresAt,
+        },
+      }),
+      ...(result.paymentClaimed &&
+        (check ? { checkTestClaimed: true } : { testProviderClaimed: true })),
+    };
   }
 
   if (input.checkClaim) throw testProviderDenied();

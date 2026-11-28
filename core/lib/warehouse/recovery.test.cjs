@@ -196,6 +196,14 @@ test('route returns bounded recovery before converted-cart lookup and before gra
         grants++;
       },
     },
+    '~/lib/warehouse/test-provider-normal': {
+      warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+    },
+    '~/lib/warehouse/test-provider-normal-server': {
+      authorizeWarehousePayment: () => {
+        grants += 1;
+      },
+    },
     '~/lib/warehouse/test-provider-server': {
       authorizeTestProvider: () => {
         grants++;
@@ -214,6 +222,15 @@ test('route returns bounded recovery before converted-cart lookup and before gra
   );
   for (const claim of [
     {},
+    {
+      payment: {
+        token: 'synthetic',
+        methodId: 'cheque',
+        gatewayId: null,
+        usesStoredInstrument: false,
+        shouldSaveInstrument: false,
+      },
+    },
     {
       testProvider: {
         token: 'synthetic',

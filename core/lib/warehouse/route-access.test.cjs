@@ -34,6 +34,12 @@ class AuthorizationError extends Error {
       },
       '~/lib/warehouse/authorization': { WarehouseValidationError: AuthorizationError },
       '~/lib/warehouse/policy': { WarehouseError: class extends Error {} },
+      '~/lib/warehouse/test-provider-normal': {
+        warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+      },
+      '~/lib/warehouse/test-provider-normal-server': {
+        authorizeWarehousePayment: rejectCredential,
+      },
       '~/lib/warehouse/test-provider-server': { authorizeTestProvider: async () => ({}) },
       '~/lib/warehouse/check-test-server': { authorizeCheckTest: async () => ({}) },
       '~/lib/warehouse/validation': { validateWarehouseCheckout: rejectCredential },
@@ -117,6 +123,16 @@ test('validate: provider claims retain strict transport and cannot mix with Chec
     '~/lib/warehouse/authorization': { WarehouseValidationError: AuthorizationError },
     '~/lib/warehouse/policy': { WarehouseError: class extends Error {} },
     '~/lib/warehouse/check-test-server': { authorizeCheckTest: async () => ({}) },
+    '~/lib/warehouse/test-provider-normal': {
+      warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+    },
+    '~/lib/warehouse/test-provider-normal-server': {
+      authorizeWarehousePayment: async (scope, payment) => {
+        received = { scope, payment };
+
+        return payment ? { paymentClaimed: true } : { paymentAuthorizations: [] };
+      },
+    },
     '~/lib/warehouse/test-provider-server': {
       authorizeTestProvider: async (input) => {
         received = input;
@@ -161,16 +177,19 @@ test('validate: provider claims retain strict transport and cannot mix with Chec
     revision: '22222222-2222-4222-8222-222222222222',
     testProvider: claim,
   };
-  const invoke = (value) =>
+  const invoke = (value, accept = 'application/json') =>
     loaded.exports.POST(
       new NextRequest('https://backend.example/api/warehouse/validate', {
         method: 'POST',
-        headers: { origin: 'https://checkout.example', authorization: 'Bearer synthetic' },
+        headers: { origin: 'https://checkout.example', authorization: 'Bearer synthetic', accept },
         body: JSON.stringify(value),
       }),
     );
 
   const invalid = [
+    { ...body, payment: claim },
+    { ...body, testProvider: undefined, payment: { ...claim, cardData: {} } },
+    { ...body, testProvider: undefined, payment: { ...claim, shouldSaveInstrument: true } },
     { ...body, checkTest: { token: 'synthetic', methodId: 'cheque', gatewayId: null } },
     { ...body, testProvider: { ...claim, methodId: 'stripe' } },
     { ...body, testProvider: { ...claim, gatewayId: 'other' } },
@@ -206,4 +225,22 @@ test('validate: provider claims retain strict transport and cannot mix with Chec
   assert.deepEqual(received.checkClaim, check);
   assert.equal(received.claim, undefined);
   assert.equal((await local.json()).checkTestClaimed, true);
+
+  const cartScope = { cartId: body.cartId, revision: body.revision };
+  const offered = await invoke(
+    cartScope,
+    'application/vnd.warehouse.payment.v1+json, application/json',
+  );
+  const assertClaim = async (methodId) => {
+    const payment = { ...claim, methodId };
+    const acknowledged = await invoke({ ...cartScope, payment });
+
+    assert.equal((await acknowledged.json()).paymentClaimed, true);
+    assert.deepEqual(received.payment, payment);
+    assert.equal(received.scope.warehouseId, 'west');
+  };
+
+  assert.deepEqual((await offered.json()).paymentAuthorizations, []);
+  await assertClaim('cheque');
+  await assertClaim('bigpaypay');
 });

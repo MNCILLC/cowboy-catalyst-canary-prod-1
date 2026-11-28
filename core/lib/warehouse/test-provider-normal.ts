@@ -3,12 +3,7 @@ import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
-import type { CheckTestAuthorization, CheckTestClaim } from './check-test';
-import {
-  type TestProviderAuthorization,
-  type TestProviderClaim,
-  testProviderDenied,
-} from './test-provider';
+import { testProviderDenied } from './test-provider';
 
 const originSchema = z
   .string()
@@ -88,40 +83,58 @@ function signedToken(payload: string, secret: string, purpose: string) {
   return `${payload}.${createHmac('sha256', `${purpose}:${secret}`).update(payload).digest('base64url')}`;
 }
 
-export function normalTestProviderAuthorization(
-  policy: NormalTestProviderPolicy,
-  binding: NormalTestProviderBinding,
-  secret: string,
-  now = Date.now(),
-): TestProviderAuthorization {
-  return {
-    version: 1,
-    methodId: 'bigpaypay',
-    testMode: true,
-    ...issueToken(policy, binding, secret, cardPurpose, now),
-  };
+export const warehousePaymentMediaType = 'application/vnd.warehouse.payment.v1+json';
+
+export interface WarehousePaymentMethod {
+  methodId: string;
+  gatewayId: string | null;
+  testMode?: true;
 }
 
-export function normalCheckAuthorization(
+export interface WarehousePaymentClaim {
+  methodId: string;
+  gatewayId: string | null;
+  token: string;
+  usesStoredInstrument: boolean;
+  shouldSaveInstrument: boolean;
+}
+
+export function paymentAuthorization(
   policy: NormalTestProviderPolicy,
   binding: NormalTestProviderBinding,
+  method: WarehousePaymentMethod,
   secret: string,
-  claim?: CheckTestClaim,
-): CheckTestAuthorization {
+  claim?: WarehousePaymentClaim,
+  legacy = false,
+  now = Date.now(),
+) {
   if (
-    !(policy.allowLocalCheck || policy.allowHostedSandboxCheck) ||
-    (claim && (claim.methodId !== 'cheque' || claim.gatewayId !== null))
+    claim &&
+    (claim.methodId !== method.methodId ||
+      claim.gatewayId !== method.gatewayId ||
+      claim.usesStoredInstrument ||
+      claim.shouldSaveInstrument)
   )
     throw testProviderDenied();
 
-  const checkPurpose = policy.allowHostedSandboxCheck
-    ? 'warehouse-hosted-sandbox-check-v1'
-    : 'warehouse-local-check-v1';
-  const grant = claim
-    ? verifyToken(policy, binding, secret, checkPurpose, claim.token, Date.now())
-    : issueToken(policy, binding, secret, checkPurpose, Date.now());
+  // Older hosted loaders sign the method into the purpose using one of these original names.
+  let purpose = JSON.stringify(['warehouse-payment-v1', method.methodId, method.gatewayId]);
 
-  return { version: 1, methodId: 'cheque', ...grant };
+  if (legacy) {
+    if (method.gatewayId !== null) throw testProviderDenied();
+    if (method.methodId === 'bigpaypay') purpose = cardPurpose;
+    else if (method.methodId === 'cheque')
+      purpose = policy.allowHostedSandboxCheck
+        ? 'warehouse-hosted-sandbox-check-v1'
+        : 'warehouse-local-check-v1';
+    else throw testProviderDenied();
+  }
+
+  const grant = claim
+    ? verifyToken(policy, binding, secret, purpose, claim.token, now)
+    : issueToken(policy, binding, secret, purpose, now);
+
+  return { version: 1 as const, ...method, ...grant };
 }
 
 function issueToken(
@@ -146,29 +159,6 @@ function issueToken(
   return {
     token: signedToken(payload, secret, purpose),
     expiresAt,
-  };
-}
-
-export function verifyNormalTestProviderClaim(
-  policy: NormalTestProviderPolicy,
-  binding: NormalTestProviderBinding,
-  secret: string,
-  claim: TestProviderClaim,
-  now = Date.now(),
-): TestProviderAuthorization {
-  if (
-    claim.methodId !== 'bigpaypay' ||
-    claim.gatewayId !== null ||
-    claim.usesStoredInstrument ||
-    claim.shouldSaveInstrument
-  )
-    throw testProviderDenied();
-
-  return {
-    version: 1,
-    methodId: 'bigpaypay',
-    testMode: true,
-    ...verifyToken(policy, binding, secret, cardPurpose, claim.token, now),
   };
 }
 

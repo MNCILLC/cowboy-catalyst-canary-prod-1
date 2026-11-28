@@ -738,6 +738,103 @@ test('local Check and card grants are method-bound and share one attempt per car
   assert.equal(JSON.parse([...records.values()][0].fingerprint).methodId, 'cheque');
 });
 
+test('method-independent grants deny a removed method, a different method token, and a warehouse conflict before recording', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({ allowLocalCheck: true });
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const { paymentAuthorizations } = await authorizeWarehousePayment(input());
+  const check = paymentAuthorizations.find((grant) => grant.methodId === 'cheque');
+  const card = paymentAuthorizations.find((grant) => grant.methodId === 'bigpaypay');
+  const scope = { ...input(), submission: submissionSnapshot(current) };
+  const attempt = {
+    methodId: 'cheque',
+    gatewayId: null,
+    token: check.token,
+    usesStoredInstrument: false,
+    shouldSaveInstrument: false,
+  };
+
+  await assert.rejects(authorizeWarehousePayment(scope, { ...attempt, token: card.token }));
+  await assert.rejects(authorizeWarehousePayment(scope, { ...attempt, methodId: 'unknown' }));
+  await assert.rejects(authorizeWarehousePayment(scope, { ...attempt, gatewayId: 'other' }));
+  offlineCheckEnabled = false;
+  assert.deepEqual(
+    (await authorizeWarehousePayment(input())).paymentAuthorizations.map((g) => g.methodId),
+    ['bigpaypay'],
+  );
+  await assert.rejects(authorizeWarehousePayment(scope, attempt), /unavailable/);
+  offlineCheckEnabled = true;
+  validationError = new Error('Powell stock changed');
+  await assert.rejects(authorizeWarehousePayment(scope, attempt), /Powell stock changed/);
+  assert.equal(attempts, 0);
+});
+
+test('two independent normal payment submissions receive one acknowledgement for one Redis claim', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({ allowLocalCheck: true });
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { ...input(), submission: submissionSnapshot(current) };
+  const { paymentAuthorizations } = await authorizeWarehousePayment(scope);
+
+  assert.deepEqual(paymentAuthorizations.map((g) => g.methodId).sort(), ['bigpaypay', 'cheque']);
+
+  await withPrivateRedis(async (client) => {
+    const rendezvous = Promise.withResolvers();
+    let arrived = 0;
+    const timeout = setTimeout(() => rendezvous.reject(new Error('Missing contender')), 5000);
+
+    try {
+      attemptClient = {
+        eval: async (...args) => {
+          arrived += 1;
+          if (arrived === 2) rendezvous.resolve();
+          await rendezvous.promise;
+
+          return client.eval(...args);
+        },
+      };
+
+      const results = await Promise.allSettled(
+        paymentAuthorizations.map(({ methodId, gatewayId, token }) =>
+          authorizeWarehousePayment(scope, {
+            methodId,
+            gatewayId,
+            token,
+            usesStoredInstrument: false,
+            shouldSaveInstrument: false,
+          }),
+        ),
+      );
+
+      assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+      assert.match(results.find((r) => r.status === 'rejected').reason.message, /already/);
+
+      const winner = results.find((r) => r.status === 'fulfilled').value;
+
+      assert.equal(winner.paymentClaimed, true);
+      assert.equal(winner.paymentAuthorizations.length, 1);
+      assert.equal(await client.command('DBSIZE'), 1);
+
+      const key = load('check-test').testPaymentAttemptKey(
+        process.env.WAREHOUSE_REDIS_NAMESPACE,
+        policy,
+      );
+      const record = JSON.parse(await client.command('GET', key));
+
+      assert.deepEqual(JSON.parse(record.fingerprint), {
+        submission: scope.submission,
+        methodId: winner.paymentAuthorizations[0].methodId,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+});
+
 test('real private Redis permits one of two different local payment methods even if the winning reply is lost', async () => {
   deploymentMode = 'development';
   offlineCheckEnabled = true;
@@ -1027,11 +1124,13 @@ test('normal grant expiry and policy generation/scope changes revoke outstanding
   const data = JSON.parse(Buffer.from(request.claim.token.split('.')[0], 'base64url'));
 
   assert.throws(() =>
-    normal.verifyNormalTestProviderClaim(
+    normal.paymentAuthorization(
       configured,
       data.binding,
+      { methodId: 'bigpaypay', gatewayId: null, testMode: true },
       secret,
       request.claim,
+      true,
       data.expiresAt * 1000,
     ),
   );

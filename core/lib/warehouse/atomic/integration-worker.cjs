@@ -184,7 +184,13 @@ const files = [
   'app/api/warehouse/validate/route.ts',
 ];
 
-const shopperSession = {
+const fixtureModules = {
+  '~/lib/warehouse/test-provider-normal': {
+    warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
+  },
+  '~/lib/warehouse/test-provider-normal-server': {
+    authorizeWarehousePayment: async () => ({ paymentAuthorizations: [] }),
+  },
   '~/client/queries/get-customer': {
     getSignedInWarehouseCustomerId: async () => state.customerId,
     findFirstAddCart: async (id, source) =>
@@ -233,7 +239,7 @@ function load(relative) {
       };
     if (id === 'next-intl/server') return { getLocale: async () => 'en' };
     if (id === '~/channels.config') return { getChannelIdFromLocale: () => 37 };
-    if (Object.hasOwn(shopperSession, id)) return shopperSession[id];
+    if (Object.hasOwn(fixtureModules, id)) return fixtureModules[id];
     // These synthetic carts have no previous submission or enabled payment provider.
     if (id === '~/lib/warehouse/recovery') return { readSubmissionRecovery: async () => false };
     if (id === '~/lib/warehouse/check-test-server') return { authorizeCheckTest: async () => ({}) };
@@ -408,7 +414,7 @@ async function runLoginFixture(command, payload) {
     zod: require('zod'),
     '~/auth/anonymous-session': { clearAnonymousSession: async () => {} },
     './anonymous-session': {},
-    '~/lib/cart': shopperSession['~/lib/cart'],
+    '~/lib/cart': fixtureModules['~/lib/cart'],
     '~/lib/server-toast': {
       serverToast: {
         warning: (message) => {

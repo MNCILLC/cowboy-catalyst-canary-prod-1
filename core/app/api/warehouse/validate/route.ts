@@ -6,6 +6,8 @@ import { authorizeCheckTest } from '~/lib/warehouse/check-test-server';
 import { warehouseCheckoutOriginAllowed, warehousePreviewEnabled } from '~/lib/warehouse/config';
 import { WarehouseError } from '~/lib/warehouse/policy';
 import { readSubmissionRecovery } from '~/lib/warehouse/recovery';
+import { warehousePaymentMediaType } from '~/lib/warehouse/test-provider-normal';
+import { authorizeWarehousePayment } from '~/lib/warehouse/test-provider-normal-server';
 import { authorizeTestProvider } from '~/lib/warehouse/test-provider-server';
 import { validateWarehouseCheckout } from '~/lib/warehouse/validation';
 
@@ -15,6 +17,16 @@ const inputSchema = z
   .object({
     cartId: z.string().uuid(),
     revision: z.string().uuid(),
+    payment: z
+      .object({
+        token: z.string().min(1).max(4096),
+        methodId: z.string().min(1).max(128),
+        gatewayId: z.string().min(1).max(128).nullable(),
+        usesStoredInstrument: z.literal(false),
+        shouldSaveInstrument: z.literal(false),
+      })
+      .strict()
+      .optional(),
     checkTest: z
       .object({
         token: z.string().min(1).max(4096),
@@ -66,6 +78,21 @@ const inputSchema = z
       .optional(),
   })
   .strict();
+
+function usesPaymentContract(req: NextRequest, input: z.infer<typeof inputSchema>) {
+  if (input.payment) return true;
+  if (
+    input.checkTest ||
+    input.testProvider ||
+    process.env.WAREHOUSE_TEST_PROVIDER_POLICY === undefined
+  )
+    return false;
+
+  return req.headers
+    .get('accept')
+    ?.split(',')
+    .some((value) => value.trim() === warehousePaymentMediaType);
+}
 
 function cors(origin: string) {
   return {
@@ -122,8 +149,12 @@ export async function POST(req: NextRequest) {
 
     const input = inputSchema.parse(JSON.parse(raw));
 
-    if (input.checkTest && input.testProvider)
-      throw new WarehouseValidationError('Choose one test authorization.', 400, 'INVALID_REQUEST');
+    if ([input.payment, input.checkTest, input.testProvider].filter(Boolean).length > 1)
+      throw new WarehouseValidationError(
+        'Choose one payment authorization.',
+        400,
+        'INVALID_REQUEST',
+      );
 
     if (await readSubmissionRecovery(authorization.slice(7), origin, input.cartId, input.revision))
       return NextResponse.json(
@@ -156,6 +187,12 @@ export async function POST(req: NextRequest) {
       warehouseId: result.warehouse.id,
       submission: input.submission,
     };
+
+    if (usesPaymentContract(req, input)) {
+      const payment = await authorizeWarehousePayment(scope, input.payment);
+
+      return NextResponse.json({ ...result, ...payment }, { headers });
+    }
 
     if (process.env.WAREHOUSE_TEST_PROVIDER_POLICY !== undefined) {
       const payment = await authorizeTestProvider({
