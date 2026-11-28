@@ -22,6 +22,13 @@ import { validateWarehouseCheckout } from './validation';
 
 type SubmissionScope = Omit<TestProviderInput, 'claim' | 'checkClaim'>;
 
+const sandboxStoreHash = '3olkgrdpfq';
+const sandboxChannelId = 1912525;
+
+function isSandboxCowboy(scope: { storeHash: string; channelId: number }) {
+  return scope.storeHash === sandboxStoreHash && scope.channelId === sandboxChannelId;
+}
+
 function normalCheckoutEligible(
   checkout: TestCheckout,
   policy: NormalTestProviderPolicy,
@@ -63,8 +70,7 @@ function normalWarehouse(
     (policy.allowLocalCheck && configuration.mode !== 'development') ||
     (policy.allowHostedSandboxCheck &&
       (configuration.mode !== 'staging' ||
-        configuration.storeHash !== '3olkgrdpfq' ||
-        configuration.channelId !== 1912525 ||
+        !isSandboxCowboy(configuration) ||
         input.origin !== 'https://sandboxcatalystcheckout.mncillc.com')) ||
     policy.storeHash !== configuration.storeHash ||
     policy.channelId !== configuration.channelId ||
@@ -101,9 +107,18 @@ async function enabledMethods(
     available.push({ methodId: 'bigpaypay', gatewayId: null, testMode: true });
   if (checkEnabled) available.push({ methodId: 'cheque', gatewayId: null });
 
-  // Claims are limited to the two existing methods during the offer rehearsal.
-  if (localPreview && !attempt && policy.localCardPreview) {
-    const card = await previewCard(cartId, policy.localCardPreview);
+  const mapping = policy.localCardPreview;
+
+  if (
+    localPreview &&
+    mapping &&
+    (!attempt ||
+      (mapping.allowClaim === true &&
+        isSandboxCowboy(policy) &&
+        attempt.methodId === mapping.methodId &&
+        attempt.gatewayId === mapping.gatewayId))
+  ) {
+    const card = await readLocalCardMethod(cartId, mapping);
 
     if (card) available.push(card);
   }
@@ -115,7 +130,7 @@ const acceptedCardsSchema = z.array(
   z.object({ id: z.string(), type: z.string(), test_mode: z.boolean() }),
 );
 
-async function previewCard(
+async function readLocalCardMethod(
   cartId: string,
   mapping: NonNullable<NormalTestProviderPolicy['localCardPreview']>,
 ): Promise<WarehousePaymentMethod | undefined> {
@@ -249,12 +264,22 @@ export async function authorizeWarehousePayment(
   if (!sameCheckout(latest, checkout))
     throw testProviderDenied('Checkout changed during test authorization.');
 
-  const methods = await enabledMethods(
+  let methods = await enabledMethods(
     policy,
     input.cartId,
     configuration.mode === 'development' && !legacy,
     attempt,
   );
+
+  if (configuration.mode === 'development' && isSandboxCowboy(configuration)) {
+    const { discoverSandboxPaymentMethods } = await import('./sandbox-payment-discovery');
+    const discovered = await discoverSandboxPaymentMethods(policy.channelId, binding.currency);
+
+    // Discovery can narrow the native offers. Gateway-bound test cards use their own V3 check.
+    methods = methods.filter(
+      (method) => method.gatewayId !== null || discovered.has(method.methodId),
+    );
+  }
 
   assertPolicyCurrent(policy, configuration);
 
@@ -277,7 +302,11 @@ export async function authorizeWarehousePayment(
   await recordAttempt(
     policy,
     input.cartId,
-    JSON.stringify({ submission: snapshot, methodId: selected.methodId }),
+    JSON.stringify({
+      submission: snapshot,
+      methodId: selected.methodId,
+      ...(selected.gatewayId !== null && { gatewayId: selected.gatewayId }),
+    }),
   );
 
   return { paymentAuthorizations: [authorization], paymentClaimed: true };

@@ -43,7 +43,28 @@ let deploymentMode;
 let providerMutate;
 let attemptClient;
 let acceptedCardRows;
+let channelPage;
+const discoveryOnly = [
+  'bigcommerce.store_credit',
+  'bigcommerce.gift_certificate',
+  'bigcommerce.manual_payment',
+];
+const channelMethodIds = ['bigpaypay.credit_card', 'bigcommerce_offline.cheque', ...discoveryOnly];
 const cache = new Map();
+
+function channelResponse(ids, next = null) {
+  return {
+    data: {
+      site: {
+        currency: { isDefault: true, isTransactional: true },
+        paymentMethods: {
+          edges: ids.map((entityId) => ({ node: { entityId } })),
+          pageInfo: { hasNextPage: next !== null, endCursor: next },
+        },
+      },
+    },
+  };
+}
 
 function load(name) {
   if (cache.has(name)) return cache.get(name).exports;
@@ -55,17 +76,21 @@ function load(name) {
 
   mod.require = (id) => {
     if (id === 'server-only') return {};
-    if (id === 'node:crypto' || id === 'node:util') return require(id);
+    if (id === 'node:crypto') return require('node:crypto');
+    if (id === 'node:util') return require('node:util');
     if (id === 'zod') return require('zod');
+    if (id === '~/client/graphql') return { graphql: require('gql.tada').graphql };
+    if (id === '~/client') return { client: { fetch: (request) => channelPage(request) } };
     if (id === './api')
       return {
         warehouseApi: async (endpoint) => {
           if (endpoint.startsWith('payments/methods?')) {
-            assert.equal(endpoint, 'payments/methods?checkout_id=' + current.id);
+            assert.equal(endpoint, `payments/methods?checkout_id=${current.id}`);
             assert.ok(acceptedCardRows, 'The preview lookup must be explicitly configured');
 
             return structuredClone(acceptedCardRows);
           }
+
           reads += 1;
 
           return structuredClone(current);
@@ -110,6 +135,7 @@ function load(name) {
         './test-provider-normal',
         './test-provider-normal-server',
         './test-provider-method',
+        './sandbox-payment-discovery',
         './check-test',
         './authorization',
         './policy',
@@ -142,6 +168,7 @@ beforeEach(() => {
   providerMutate = undefined;
   attemptClient = undefined;
   acceptedCardRows = undefined;
+  channelPage = () => channelResponse(channelMethodIds);
   deploymentMode = 'staging';
   offlineCheckEnabled = false;
   providerMode = 'test';
@@ -746,15 +773,91 @@ test('local Check and card grants are method-bound and share one attempt per car
   assert.equal(JSON.parse([...records.values()][0].fingerprint).methodId, 'cheque');
 });
 
+const localCardMapping = {
+  v3Id: 'fixturepay.card',
+  methodId: 'fixture-card',
+  gatewayId: 'fixture-gateway',
+};
+
+test('local discovery grants only the two verified SDK IDs and rechecks a removed method before writing', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({ allowLocalCheck: true });
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { ...input(), submission: submissionSnapshot(current) };
+  const pages = [];
+
+  channelPage = ({ channelId, variables, fetchOptions }) => {
+    assert.equal(channelId, '1912525');
+    assert.equal(fetchOptions.cache, 'no-store');
+    pages.push(variables.after);
+
+    return variables.after
+      ? channelResponse(['bigcommerce_offline.cheque'])
+      : channelResponse(['bigpaypay.credit_card', ...discoveryOnly], 'next');
+  };
+
+  const { paymentAuthorizations } = await authorizeWarehousePayment(scope);
+
+  assert.deepEqual(pages, [undefined, 'next']);
+  assert.deepEqual(
+    paymentAuthorizations.map(({ methodId, gatewayId }) => [methodId, gatewayId]),
+    [
+      ['bigpaypay', null],
+      ['cheque', null],
+    ],
+  );
+
+  const check = paymentAuthorizations[1];
+  const attempt = {
+    methodId: check.methodId,
+    gatewayId: null,
+    token: check.token,
+    usesStoredInstrument: false,
+    shouldSaveInstrument: false,
+  };
+
+  for (const methodId of discoveryOnly) {
+    await assert.rejects(authorizeWarehousePayment(scope, { ...attempt, methodId }), /unavailable/);
+  }
+
+  channelPage = () => channelResponse(['bigpaypay.credit_card', ...discoveryOnly]);
+  await assert.rejects(authorizeWarehousePayment(scope, attempt), /unavailable/);
+  assert.deepEqual(
+    (await authorizeWarehousePayment(scope)).paymentAuthorizations.map((g) => g.methodId),
+    ['bigpaypay'],
+  );
+  channelPage = () => channelResponse([...discoveryOnly, 'unverified.cheque', 'bigpaypay.other']);
+  assert.deepEqual((await authorizeWarehousePayment(scope)).paymentAuthorizations, []);
+  assert.equal(attempts, 0);
+});
+
+test('incomplete channel discovery and a different currency cannot authorize native methods', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({ allowLocalCheck: true, currencies: ['USD', 'CAD'] });
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+
+  channelPage = ({ variables }) => {
+    if (variables.after) throw new Error('GraphQL unavailable');
+
+    return channelResponse(channelMethodIds, 'next');
+  };
+
+  assert.deepEqual((await authorizeWarehousePayment(input())).paymentAuthorizations, []);
+  channelPage = () => channelResponse(channelMethodIds);
+  current.cart.currency.code = 'CAD';
+  assert.deepEqual((await authorizeWarehousePayment(input())).paymentAuthorizations, []);
+  assert.equal(attempts, 0);
+});
+
 test('a local card preview follows V3 removal without changing Check or Test eligibility', async () => {
   deploymentMode = 'development';
   offlineCheckEnabled = true;
 
-  const mapping = {
-    v3Id: 'fixturepay.card',
-    methodId: 'fixture-card',
-    gatewayId: 'fixture-gateway',
-  };
+  const mapping = localCardMapping;
   const { authorizeWarehousePayment } = load('test-provider-normal-server');
   const offered = async () => (await authorizeWarehousePayment(input())).paymentAuthorizations;
   const ids = (offers) => offers.map((offer) => offer.methodId);
@@ -788,6 +891,132 @@ test('a local card preview follows V3 removal without changing Check or Test eli
   acceptedCardRows = [];
   assert.deepEqual(ids(await offered()), ['bigpaypay', 'cheque']);
   assert.equal(attempts, 0);
+});
+
+test('an opted-in local card writes one gateway-bound claim to private Redis for the Powell cart', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({
+    allowLocalCheck: true,
+    localCardPreview: { ...localCardMapping, allowClaim: true },
+  });
+  acceptedCardRows = [{ id: localCardMapping.v3Id, type: 'card', test_mode: true }];
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { ...input(), submission: submissionSnapshot(current) };
+  const { paymentAuthorizations } = await authorizeWarehousePayment(scope);
+  const card = paymentAuthorizations.find((offer) => offer.methodId === localCardMapping.methodId);
+  const check = paymentAuthorizations.find((offer) => offer.methodId === 'cheque');
+  const claimFor = ({ methodId, gatewayId, token }) => ({
+    methodId,
+    gatewayId,
+    token,
+    usesStoredInstrument: false,
+    shouldSaveInstrument: false,
+  });
+
+  assert.equal(card.gatewayId, localCardMapping.gatewayId);
+  await withPrivateRedis(async (client) => {
+    attemptClient = client;
+    assert.equal(await client.command('DBSIZE'), 0);
+
+    const result = await authorizeWarehousePayment(scope, claimFor(card));
+
+    assert.equal(result.paymentClaimed, true);
+    assert.deepEqual(result.paymentAuthorizations, [card]);
+    assert.equal(validations, 2);
+
+    const key = load('check-test').testPaymentAttemptKey(
+      process.env.WAREHOUSE_REDIS_NAMESPACE,
+      policy,
+    );
+    const record = await client.command('GET', key);
+
+    assert.deepEqual(JSON.parse(JSON.parse(record).fingerprint), {
+      submission: scope.submission,
+      methodId: card.methodId,
+      gatewayId: card.gatewayId,
+    });
+    await assert.rejects(
+      authorizeWarehousePayment(scope, claimFor(check)),
+      /already has an attempt/,
+    );
+    assert.equal(await client.command('DBSIZE'), 1);
+    assert.equal(await client.command('GET', key), record);
+  });
+});
+
+test('a changed gateway, unavailable card, or inactive local opt-in denies a claim before Redis', async () => {
+  deploymentMode = 'development';
+
+  const mapping = { ...localCardMapping, allowClaim: true };
+
+  setupNormal({ localCardPreview: mapping });
+
+  const row = { id: mapping.v3Id, type: 'card', test_mode: true };
+
+  acceptedCardRows = [row];
+
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { ...input(), submission: submissionSnapshot(current) };
+  const { paymentAuthorizations } = await authorizeWarehousePayment(scope);
+  const card = paymentAuthorizations.find((offer) => offer.methodId === mapping.methodId);
+  const cardClaim = {
+    methodId: card.methodId,
+    gatewayId: card.gatewayId,
+    token: card.token,
+    usesStoredInstrument: false,
+    shouldSaveInstrument: false,
+  };
+  const blocked = { status: 409, code: 'TEST_PROVIDER_BLOCKED' };
+
+  await withPrivateRedis(async (client) => {
+    let calls = 0;
+
+    attemptClient = {
+      eval: (...args) => {
+        calls += 1;
+
+        return client.eval(...args);
+      },
+    };
+    await assert.rejects(
+      authorizeWarehousePayment(scope, { ...cardClaim, gatewayId: 'other-gateway' }),
+      blocked,
+    );
+    await assert.rejects(
+      authorizeWarehousePayment(scope, { ...cardClaim, methodId: 'other-card' }),
+      blocked,
+    );
+    setupNormal({ localCardPreview: { ...mapping, gatewayId: 'other-gateway' } });
+    await assert.rejects(authorizeWarehousePayment(scope, cardClaim), blocked);
+    await assert.rejects(
+      authorizeWarehousePayment(scope, { ...cardClaim, gatewayId: 'other-gateway' }),
+      blocked,
+    );
+    setupNormal({ localCardPreview: mapping });
+
+    for (const rows of [[], [row, row], [{ ...row, test_mode: false }]]) {
+      acceptedCardRows = rows;
+      await assert.rejects(authorizeWarehousePayment(scope, cardClaim), blocked);
+    }
+
+    acceptedCardRows = [row];
+    setupNormal({ localCardPreview: { ...mapping, allowClaim: false } });
+    await assert.rejects(authorizeWarehousePayment(scope, cardClaim), blocked);
+    setupNormal({ localCardPreview: mapping });
+    await assert.rejects(authorizeWarehousePayment(scope, cardClaim, true), blocked);
+    validationError = new Error('Insufficient stock at Powell');
+    await assert.rejects(
+      authorizeWarehousePayment(scope, cardClaim),
+      /Insufficient stock at Powell/,
+    );
+    validationError = undefined;
+    deploymentMode = 'staging';
+    await assert.rejects(authorizeWarehousePayment(scope, cardClaim), blocked);
+    assert.equal(calls, 0);
+    assert.equal(await client.command('DBSIZE'), 0);
+  });
 });
 
 test('a reordered Forney pickup still offers both methods without recording an attempt', async () => {

@@ -30,6 +30,7 @@ const policySchema = z.object({
         .max(128)
         .refine((id) => !['cheque', 'bigpaypay'].includes(id)),
       gatewayId: z.string().min(1).max(128),
+      allowClaim: z.boolean().optional(),
     })
     .strict()
     .optional(),
