@@ -149,6 +149,17 @@ async function readLocalCardMethod(
   return undefined;
 }
 
+async function assertCheckoutCurrent(input: SubmissionScope, checkout: TestCheckout) {
+  const latest = await warehouseApi<TestCheckout>(`checkouts/${encodeURIComponent(input.cartId)}`);
+
+  if (!sameCheckout(latest, checkout))
+    throw testProviderDenied(
+      input.submission
+        ? 'Checkout changed during test authorization.'
+        : 'Your checkout details changed while we were verifying them. Select Retry verification to continue.',
+    );
+}
+
 function assertPolicyCurrent(
   policy: NormalTestProviderPolicy,
   configuration: ReturnType<typeof getWarehouseConfiguration>,
@@ -259,10 +270,7 @@ export async function authorizeWarehousePayment(
     snapshot,
   );
 
-  const latest = await warehouseApi<TestCheckout>(`checkouts/${encodeURIComponent(input.cartId)}`);
-
-  if (!sameCheckout(latest, checkout))
-    throw testProviderDenied('Checkout changed during test authorization.');
+  await assertCheckoutCurrent(input, checkout);
 
   let methods = await enabledMethods(
     policy,
