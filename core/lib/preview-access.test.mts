@@ -49,6 +49,9 @@ function harness(overrides: Record<string, string> = {}) {
   }
   const access = load('./preview-access.ts');
   dependencies['~/lib/preview-access'] = access;
+  dependencies.zod = require('zod');
+  dependencies['./configuration'] = load('./warehouse/configuration.ts');
+  dependencies['~/lib/warehouse/config'] = load('./warehouse/config.ts');
   const { withStorefrontPreview } = load('../proxies/with-storefront-preview.ts');
   const route = load('../app/api/storefront-preview/route.ts');
   let downstreamCalls = 0;
@@ -289,4 +292,64 @@ test('submission rejects cross-origin forms, oversized bodies, wrong content typ
   const response = await throttled.route.POST(submission('wrong'));
   assert.equal(response.status, 429);
   assert.equal(response.headers.get('retry-after'), '900');
+});
+
+test('only signed warehouse API preflights and POSTs reach their handlers without preview cookies', async () => {
+  const h = harness();
+  for (const path of ['/api/warehouse/validate', '/api/warehouse/freight/']) {
+    for (const method of ['OPTIONS', 'POST']) {
+      const response = await h.proxy(request(path, undefined, method), {});
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('x-middleware-next'), '1');
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      assert.equal(response.headers.get('access-control-allow-origin'), null);
+    }
+    assert.equal((await h.proxy(request(path), {})).status, 401);
+  }
+  for (const path of [
+    '/api/warehouse/validate/extra',
+    '/api/warehouse/validate-evil',
+    '/api/warehouse/freight/extra',
+    '/api/warehouse/selection',
+    '/api/warehouse',
+  ]) {
+    assert.equal((await h.proxy(request(path, undefined, 'OPTIONS'), {})).status, 401);
+    assert.equal((await h.proxy(request(path, undefined, 'POST'), {})).status, 401);
+  }
+  assert.equal((await h.proxy(request('/warehouse-initialize'), {})).status, 303);
+  assert.equal((await h.proxy(request('/en/warehouse-initialize'), {})).status, 303);
+  assert.equal(h.downstreamCalls, 0);
+});
+
+test('only an opted-in handoff exchange can reach initialization without a preview cookie', async () => {
+  const enabled = {
+    NODE_ENV: 'development',
+    WAREHOUSE_MODE: 'development',
+    WAREHOUSE_ONE_CLICK_ENABLED: 'true',
+  };
+  const path = '/api/warehouse/initialize';
+  for (const method of ['POST', 'OPTIONS']) {
+    const response = await harness(enabled).proxy(request(path, undefined, method), {});
+    assert.equal(response.headers.get('x-middleware-next'), '1');
+    for (const mode of ['staging', 'multi-location']) {
+      const hosted = { NODE_ENV: 'production', WAREHOUSE_MODE: mode };
+      const on = harness({ ...hosted, WAREHOUSE_ONE_CLICK_ENABLED: 'true' });
+      assert.equal(
+        (await on.proxy(request(path, undefined, method), {})).headers.get('x-middleware-next'),
+        '1',
+      );
+      assert.equal((await harness(hosted).proxy(request(path, undefined, method), {})).status, 401);
+      assert.equal((await on.proxy(request(path), {})).status, 401);
+      assert.equal((await on.proxy(request(path + '/extra', undefined, method), {})).status, 401);
+    }
+    for (const overrides of [
+      { NODE_ENV: 'production' },
+      { WAREHOUSE_MODE: 'staging' },
+      { WAREHOUSE_ONE_CLICK_ENABLED: 'false' },
+    ]) {
+      const h = harness({ ...enabled, ...overrides });
+      assert.equal((await h.proxy(request(path, undefined, method), {})).status, 401);
+    }
+  }
+  assert.equal((await harness(enabled).proxy(request(path), {})).status, 401);
 });
