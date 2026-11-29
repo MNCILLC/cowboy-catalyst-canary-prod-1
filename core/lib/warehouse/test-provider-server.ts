@@ -23,6 +23,7 @@ export interface TestCheckout extends SubmissionCheckout {
   id: string;
   order_id: number | null;
   cart: SubmissionCheckout['cart'] & {
+    id: string;
     customer_id: number;
     channel_id: number;
     currency: { code: string };

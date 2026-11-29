@@ -36,6 +36,7 @@ function load(name) {
         warehouseCheckoutOriginAllowed: (origin) => origin === 'https://checkout.example',
         getWarehouses: () => [],
       };
+    if (id === './test-provider-normal') return { directCardPolicy: { storeHash: 'cujyjwkq5o' } };
     if (id === './locations') return { getEnabledWarehouses: async () => [] };
     if (id === './api')
       return {
@@ -198,6 +199,7 @@ test('route returns bounded recovery before converted-cart lookup and before gra
       },
     },
     '~/lib/warehouse/test-provider-normal': {
+      directCardPolicy: { storeHash: 'cujyjwkq5o' },
       warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
       testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
     },

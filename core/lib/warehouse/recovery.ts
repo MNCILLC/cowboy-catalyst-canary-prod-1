@@ -5,6 +5,7 @@ import { Redis } from '@upstash/redis';
 import { WarehouseValidationError } from './authorization';
 import { testPaymentAttemptKey } from './check-test';
 import { getWarehouseConfiguration } from './config';
+import { directCardPolicy } from './test-provider-normal';
 import { authenticateWarehouseAccess } from './validation';
 
 // No order lookup, grant issuance, claim mutation or reset. A tombstone proves an attempt,
@@ -21,7 +22,11 @@ export async function readSubmissionRecovery(
 
   if (
     mode !== 'staging' &&
-    !(mode === 'development' && process.env.WAREHOUSE_TEST_PROVIDER_POLICY !== undefined)
+    !(
+      mode === 'development' &&
+      (process.env.WAREHOUSE_TEST_PROVIDER_POLICY !== undefined ||
+        claims.storeHash === directCardPolicy.storeHash)
+    )
   )
     return false;
 

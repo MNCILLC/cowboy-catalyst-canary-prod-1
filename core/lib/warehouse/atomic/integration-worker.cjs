@@ -188,6 +188,7 @@ const files = [
 
 const fixtureModules = {
   '~/lib/warehouse/test-provider-normal': {
+    directCardPolicy: { storeHash: 'cujyjwkq5o' },
     warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
     testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
   },

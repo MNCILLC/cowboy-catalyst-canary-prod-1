@@ -5,23 +5,28 @@ import { z } from 'zod';
 
 import { warehouseApi } from './api';
 import { getWarehouseConfiguration } from './config';
+import type { VerifiedInStorePickup } from './in-store-pickup';
 import type { Warehouse } from './policy';
 import { sameCheckout, submissionReady, submissionSnapshot } from './submission';
 import { claimTestProviderAttempt, testProviderDenied } from './test-provider';
 import { readTestPaymentMethods } from './test-provider-method';
 import {
   bigCommercePaymentsCard,
+  directCardPolicy,
   type NormalTestProviderPolicy,
   paymentAuthorization,
   readNormalTestProviderPolicy,
   testProviderHash,
+  type WarehouseGrantPolicy,
   type WarehousePaymentClaim,
   type WarehousePaymentMethod,
 } from './test-provider-normal';
 import type { TestCheckout, TestProviderInput } from './test-provider-server';
 import { validateWarehouseCheckout } from './validation';
 
-type SubmissionScope = Omit<TestProviderInput, 'claim' | 'checkClaim'>;
+type SubmissionScope = Omit<TestProviderInput, 'claim' | 'checkClaim'> & {
+  verifiedInStorePickup?: VerifiedInStorePickup;
+};
 
 const sandboxStoreHash = '3olkgrdpfq';
 const sandboxChannelId = 1912525;
@@ -32,7 +37,7 @@ function isSandboxCowboy(scope: { storeHash: string; channelId: number }) {
 
 function normalCheckoutEligible(
   checkout: TestCheckout,
-  policy: NormalTestProviderPolicy,
+  policy: { channelId: number; currencies: readonly string[] },
   input: SubmissionScope,
   warehouse: Warehouse,
 ) {
@@ -56,7 +61,7 @@ function normalCheckoutEligible(
   )
     return false;
 
-  return submissionReady(warehouse, checkout);
+  return submissionReady(warehouse, checkout, input.verifiedInStorePickup);
 }
 
 function normalWarehouse(
@@ -188,8 +193,49 @@ async function enabledMethods(
   return available;
 }
 
+function directCardWarehouse(
+  config: ReturnType<typeof getWarehouseConfiguration>,
+  input: SubmissionScope,
+  attempt?: WarehousePaymentClaim,
+) {
+  if (
+    (config.mode !== 'development' && config.mode !== 'staging') ||
+    config.storeHash !== directCardPolicy.storeHash ||
+    config.channelId !== directCardPolicy.channelId ||
+    input.origin !== directCardPolicy.origin ||
+    !config.checkoutOrigins.includes(input.origin) ||
+    process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED !== 'true' ||
+    readNormalTestProviderPolicy(process.env.WAREHOUSE_TEST_PROVIDER_POLICY) ||
+    process.env.WAREHOUSE_TEST_PROVIDER_AUTHORIZATION ||
+    process.env.WAREHOUSE_CHECK_TEST_AUTHORIZATION ||
+    (attempt &&
+      (attempt.methodId !== bigCommercePaymentsCard.methodId || attempt.gatewayId !== null))
+  )
+    throw testProviderDenied('Direct standard-card authorization is unavailable.');
+
+  const warehouse = config.warehouses.find((entry) => entry.id === input.warehouseId);
+
+  if (!warehouse) throw testProviderDenied('The cart warehouse is unavailable.');
+
+  return warehouse;
+}
+
+async function directCardMethods(checkout: TestCheckout) {
+  const { discoverSandboxPaymentMethods } = await import('./sandbox-payment-discovery');
+  const discovered = await discoverSandboxPaymentMethods(
+    directCardPolicy.channelId,
+    checkout.cart.currency.code,
+  );
+
+  if (!discovered.has(bigCommercePaymentsCard.methodId)) return [];
+
+  const card = await readCheckoutCardMethod(checkout.id, bigCommercePaymentsCard);
+
+  return card ? [{ ...card, allowSubmission: true as const }] : [];
+}
+
 const acceptedCardsSchema = z.array(
-  z.object({ id: z.string(), type: z.string(), test_mode: z.boolean() }),
+  z.object({ id: z.string(), type: z.string(), test_mode: z.boolean().optional() }),
 );
 
 async function readCheckoutCardMethod(
@@ -246,11 +292,7 @@ function assertPolicyCurrent(
     throw testProviderDenied();
 }
 
-async function recordAttempt(
-  policy: NormalTestProviderPolicy,
-  cartId: string,
-  fingerprint: string,
-) {
+async function recordAttempt(policy: WarehouseGrantPolicy, cartId: string, fingerprint: string) {
   const redis = new Redis({
     url: process.env.WAREHOUSE_REDIS_URL ?? '',
     token: process.env.WAREHOUSE_REDIS_TOKEN ?? '',
@@ -275,6 +317,28 @@ async function recordAttempt(
   );
 }
 
+function currentPaymentPolicy(legacy: boolean, attempt?: WarehousePaymentClaim) {
+  if (process.env.BIGCOMMERCE_STORE_HASH !== directCardPolicy.storeHash) {
+    const policy = readNormalTestProviderPolicy(process.env.WAREHOUSE_TEST_PROVIDER_POLICY);
+
+    if (
+      policy &&
+      (process.env.WAREHOUSE_TEST_PROVIDER_AUTHORIZATION ||
+        process.env.WAREHOUSE_CHECK_TEST_AUTHORIZATION ||
+        (attempt?.methodId === 'cheque' &&
+          !(policy.allowLocalCheck || policy.allowHostedSandboxCheck)))
+    )
+      throw testProviderDenied();
+
+    return policy;
+  }
+
+  if (!legacy && process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED === 'true')
+    return directCardPolicy;
+
+  return undefined;
+}
+
 // The route authenticates the cart capability and checks recovery before entering here.
 // Offers never consume a claim. Native SDK submission remains outside this backend.
 export async function authorizeWarehousePayment(
@@ -282,32 +346,29 @@ export async function authorizeWarehousePayment(
   attempt?: WarehousePaymentClaim,
   legacy = false,
 ) {
-  const policy = readNormalTestProviderPolicy(process.env.WAREHOUSE_TEST_PROVIDER_POLICY);
+  const policy = currentPaymentPolicy(legacy, attempt);
 
   if (!policy) {
-    if (attempt) throw testProviderDenied();
+    if (attempt) throw testProviderDenied('The selected payment method is unavailable.');
 
     return { paymentAuthorizations: [] };
   }
 
-  // Never silently combine the normal policy with a one-cart rehearsal policy.
-  if (
-    (attempt?.methodId === 'cheque' &&
-      !(policy.allowLocalCheck || policy.allowHostedSandboxCheck)) ||
-    process.env.WAREHOUSE_TEST_PROVIDER_AUTHORIZATION ||
-    process.env.WAREHOUSE_CHECK_TEST_AUTHORIZATION
-  )
-    throw testProviderDenied();
-
   const configuration = getWarehouseConfiguration();
-  const warehouse = normalWarehouse(policy, input, configuration);
+  const warehouse =
+    'origin' in policy
+      ? directCardWarehouse(configuration, input, attempt)
+      : normalWarehouse(policy, input, configuration);
 
   const checkout = await warehouseApi<TestCheckout>(
     `checkouts/${encodeURIComponent(input.cartId)}`,
   );
 
-  if (!normalCheckoutEligible(checkout, policy, input, warehouse)) {
-    if (attempt) throw testProviderDenied();
+  if (
+    !normalCheckoutEligible(checkout, policy, input, warehouse) ||
+    ('origin' in policy && (checkout.cart.customer_id <= 0 || checkout.cart.id !== input.cartId))
+  ) {
+    if (attempt) throw testProviderDenied('This cart is unavailable for card authorization.');
 
     return { paymentAuthorizations: [] };
   }
@@ -341,10 +402,21 @@ export async function authorizeWarehousePayment(
     snapshot,
   );
 
-  const methods = await enabledMethods(policy, checkout, configuration.mode, legacy, attempt);
+  const methods =
+    'origin' in policy
+      ? await directCardMethods(checkout)
+      : await enabledMethods(policy, checkout, configuration.mode, legacy, attempt);
 
   await assertCheckoutCurrent(input, checkout);
-  assertPolicyCurrent(policy, configuration);
+
+  if ('origin' in policy) {
+    const latestConfig = getWarehouseConfiguration();
+
+    directCardWarehouse(latestConfig, input, attempt);
+    if (JSON.stringify(latestConfig) !== JSON.stringify(configuration)) throw testProviderDenied();
+  } else {
+    assertPolicyCurrent(policy, configuration);
+  }
 
   if (!attempt) {
     return {
