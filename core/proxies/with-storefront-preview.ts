@@ -7,6 +7,7 @@ import {
   PREVIEW_PATH,
   safePreviewReturnPath,
 } from '~/lib/preview-access';
+import { automaticInitializationEnabled } from '~/lib/warehouse/config';
 
 import { type ProxyFactory } from './compose-proxies';
 
@@ -27,6 +28,18 @@ export const withStorefrontPreview: ProxyFactory = (next) => {
     // storefront routes do not bypass this gate; editors unlock the storefront too.
     if (pathname === '/api/storefront-preview' || /^\/api\/makeswift(?:\/|$)/.test(pathname)) {
       return NextResponse.next();
+    }
+
+    // Checkout deliberately omits storefront cookies. Only these capability-authenticated
+    // handlers may receive its preflight/POST requests; they enforce the allowed origin,
+    // signed cart credential, expiry, warehouse revision and inventory themselves.
+    // Popup authorization uses its storefront session. One-click verifies Current Customer.
+    if (
+      ['OPTIONS', 'POST'].includes(request.method) &&
+      (/^\/api\/warehouse\/(?:validate|freight)\/?$/.test(pathname) ||
+        (/^\/api\/warehouse\/initialize\/?$/.test(pathname) && automaticInitializationEnabled()))
+    ) {
+      return privateResponse(NextResponse.next());
     }
 
     if (config.enabled && pathname === '/robots.txt') {

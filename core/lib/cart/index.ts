@@ -1,12 +1,15 @@
 'use server';
 
 import { revalidateTag } from 'next/cache';
+import { getLocale } from 'next-intl/server';
 
 import { auth, getAnonymousSession, updateAnonymousSession, updateSession } from '~/auth';
 import { TAGS } from '~/client/tags';
+import { redirect } from '~/i18n/routing';
 import { addCartLineItem, AddCartLineItemsInput } from '~/lib/cart/add-cart-line-item';
 import { createCart, CreateCartInput } from '~/lib/cart/create-cart';
 import { validateCartId } from '~/lib/cart/validate-cart';
+import { warehousePreviewEnabled } from '~/lib/warehouse/config';
 
 import { MissingCartError } from './error';
 
@@ -47,13 +50,18 @@ export async function clearCartId(): Promise<void> {
 }
 
 export async function addToOrCreateCart(
+  formData: FormData,
   data: CreateCartInput | AddCartLineItemsInput['data'],
 ): Promise<void> {
+  const field = formData.get('displayedWarehouseCart');
+  const displayedCart = typeof field === 'string' ? field : null;
   const cartId = await getCartId();
-  const cart = await validateCartId(cartId);
+  // An empty warehouse has no native cart until its first item. A query without an ID
+  // can resolve BigCommerce's persistent cart for a different warehouse.
+  const cart = !cartId && warehousePreviewEnabled() ? null : await validateCartId(cartId);
 
   if (cart) {
-    const response = await addCartLineItem(cart.entityId, data);
+    const response = await addCartLineItem(cart.entityId, data, displayedCart);
 
     if (!response.data.cart.addCartLineItems?.cart?.entityId) {
       throw new MissingCartError();
@@ -64,13 +72,12 @@ export async function addToOrCreateCart(
     return;
   }
 
-  const createResponse = await createCart(data);
+  const { cartId: newCartId, recovered } = await createCart(data, displayedCart);
 
-  if (!createResponse.data.cart.createCart?.cart?.entityId) {
-    throw new MissingCartError();
-  }
+  if (!newCartId) throw new MissingCartError();
 
-  await setCartId(createResponse.data.cart.createCart.cart.entityId);
-
+  await setCartId(newCartId);
   revalidateTag(TAGS.cart, { expire: 0 });
+
+  if (recovered) redirect({ href: '/cart', locale: await getLocale() });
 }

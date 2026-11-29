@@ -1,3 +1,4 @@
+/* eslint-disable max-classes-per-file -- Related transport error types form one public contract. */
 import { z } from 'zod';
 
 import { shippingPreferencesSchema, type ShippingSelection } from './policy';
@@ -6,6 +7,18 @@ export interface FreightConnection {
   url: string;
   storeHash: string;
   token: string;
+}
+
+export class FreightPreferenceConflict extends Error {}
+
+// Safe diagnostic metadata only: never retain URLs, credentials or response bodies.
+export class FreightPreferenceUnavailable extends Error {
+  constructor(
+    readonly reason: 'http' | 'timeout' | 'network' | 'invalid-response',
+    readonly upstreamStatus?: number,
+  ) {
+    super('Unable to save or load shipping preferences.');
+  }
 }
 
 // Only called on the server. Never pass the connection or token into client props.
@@ -43,11 +56,26 @@ export async function requestCartPreferences(
     cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(5000),
+  }).catch((error: unknown) => {
+    throw new FreightPreferenceUnavailable(
+      error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)
+        ? 'timeout'
+        : 'network',
+    );
   });
 
-  if (!response.ok) throw new Error('Unable to save or load shipping preferences.');
+  if (response.status === 409)
+    throw new FreightPreferenceConflict(
+      'Delivery preferences changed in another tab. Reload preferences and review them.',
+    );
 
-  return z
-    .object({ preferences: shippingPreferencesSchema.nullable() })
-    .parse(await response.json()).preferences;
+  if (!response.ok) throw new FreightPreferenceUnavailable('http', response.status);
+
+  try {
+    return z
+      .object({ preferences: shippingPreferencesSchema.nullable() })
+      .parse(await response.json()).preferences;
+  } catch {
+    throw new FreightPreferenceUnavailable('invalid-response', response.status);
+  }
 }

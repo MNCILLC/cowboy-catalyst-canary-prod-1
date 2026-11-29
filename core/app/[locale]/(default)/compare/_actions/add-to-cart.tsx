@@ -3,6 +3,7 @@
 import { BigCommerceGQLError } from '@bigcommerce/catalyst-client';
 import { SubmissionResult } from '@conform-to/react';
 import { parseWithZod } from '@conform-to/zod';
+import { unstable_rethrow as rethrow } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ReactNode } from 'react';
 
@@ -36,7 +37,7 @@ export const addToCart = async (
   const { quantity } = submission.value;
 
   try {
-    await addToOrCreateCart({
+    await addToOrCreateCart(payload, {
       lineItems: [
         {
           productEntityId,
@@ -57,6 +58,8 @@ export const addToCart = async (
       }),
     };
   } catch (error) {
+    rethrow(error);
+
     // eslint-disable-next-line no-console
     console.error(error);
 

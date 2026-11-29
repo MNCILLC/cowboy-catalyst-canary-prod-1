@@ -34,6 +34,7 @@ import { EnhancedStockLevel } from '@/vibes/soul/primitives/enhanced-stock-level
 import { toast } from '@/vibes/soul/primitives/toaster';
 import { useEvents } from '~/components/analytics/events';
 import { Link } from '~/components/link';
+import { DisplayedWarehouseCartField } from '~/components/warehouse-picker/availability-scope';
 import { usePathname, useRouter } from '~/i18n/routing';
 
 import { revalidateCart } from './actions/revalidate-cart';
@@ -45,11 +46,13 @@ interface State<F extends Field> {
   fields: F[];
   lastResult: SubmissionResult | null;
   successMessage?: ReactNode;
+  recoveryLink?: ReactNode;
 }
 
 export type ProductDetailFormAction<F extends Field> = Action<State<F>, FormData>;
 
 export interface StockDisplayData {
+  warehouse?: boolean;
   enhanced?: boolean;
   stockLevelMessage?: string | null;
   stockLevelStatus?: 'error' | 'success';
@@ -157,7 +160,7 @@ export function ProductDetailForm<F extends Field>({
     { quantity: minQuantity ?? 1 },
   );
 
-  const [{ lastResult, successMessage }, formAction] = useActionState(action, {
+  const [{ lastResult, successMessage, recoveryLink }, formAction] = useActionState(action, {
     fields,
     lastResult: null,
   });
@@ -242,6 +245,7 @@ export function ProductDetailForm<F extends Field>({
     <FormProvider context={form.context}>
       <FormStateInput />
       <form {...getFormProps(form)} action={formAction}>
+        <DisplayedWarehouseCartField />
         <input name="id" type="hidden" value={productId} />
         <div className="space-y-6 pb-8">
           {fields.map((field) => {
@@ -263,13 +267,16 @@ export function ProductDetailForm<F extends Field>({
             </FormStatus>
           ))}
 
-          <div className="h-[3.2rem] sm:h-[2.6rem]">
+          {form.errors?.length ? recoveryLink : null}
+
+          <div className={stockDisplayData?.warehouse ? 'min-h-10' : 'h-[3.2rem] sm:h-[2.6rem]'}>
             {!!stockDisplayData?.stockLevelMessage && (
               <div
                 className={clsx(
                   'flex flex-wrap justify-start gap-x-2.5 gap-y-2 text-sm text-[var(--product-detail-secondary-text,hsl(var(--contrast-500)))]',
                   'transition-transform duration-200 ease-in-out',
-                  backorderMessages?.backorderQuantityMessage ||
+                  stockDisplayData.warehouse ||
+                    backorderMessages?.backorderQuantityMessage ||
                     backorderMessages?.backorderInfoMessage
                     ? 'translate-y-0'
                     : 'translate-y-[calc(100%+4px)]',
