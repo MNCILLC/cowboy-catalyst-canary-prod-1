@@ -172,6 +172,7 @@ const files = [
   'lib/warehouse/config.ts',
   'lib/warehouse/configuration.ts',
   'lib/warehouse/locations.ts',
+  'lib/warehouse/in-store-pickup.ts',
   'lib/warehouse/policy.ts',
   'lib/warehouse/authorization.ts',
   'lib/warehouse/persistence.ts',

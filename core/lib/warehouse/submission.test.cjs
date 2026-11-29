@@ -24,7 +24,7 @@ after(() => {
 });
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const origin = 'https://checkout.example';
-const warehouse = {
+const initialWarehouse = {
   id: 'west',
   label: 'West',
   pickupLabel: 'West pickup',
@@ -40,7 +40,8 @@ const initialRecord = {
   warehouseId: 'west',
   revision: '144a95b8-3272-4b1c-8195-12f35e10524b',
 };
-let record, current, available, stockHook, apiHook, reads;
+let scope, warehouse, record, current, available, stockHook, apiHook, reads;
+let locations, preferences;
 const cache = {};
 function load(name) {
   if (cache[name]) return cache[name].exports;
@@ -56,7 +57,9 @@ function load(name) {
       return {
         warehouseApi: async (endpoint, method) => {
           assert.equal(method, undefined, 'validator must only read');
-          assert.equal(endpoint, 'checkouts/' + initialRecord.cartId);
+          if (endpoint === 'inventory/locations?location_id:in=1&limit=1') return clone(locations);
+          if (endpoint === `carts/${scope.cartId}/metafields?namespace=bc_storefront&key=freight_fulfillment`) return clone(preferences);
+          assert.equal(endpoint, 'checkouts/' + scope.cartId);
           reads += 1;
           await apiHook();
           return clone(current);
@@ -75,12 +78,12 @@ function load(name) {
               name: 'Test',
               quantity: i.quantity,
             })),
-            new Map([['p:91', available]]),
+            new Map([['p:' + current.cart.line_items.physical_items[0].product_id, available]]),
             'West',
           );
         },
       };
-    if (['./authorization', './policy', './submission'].includes(id)) return load(id.slice(2));
+    if (['./authorization', './in-store-pickup', './policy', './submission'].includes(id)) return load(id.slice(2));
     throw new Error('Unexpected dependency (network is prohibited): ' + id);
   };
   compiled._compile(
@@ -96,7 +99,7 @@ const { submissionSnapshot } = load('submission');
 const { validateWarehouseCheckout } = load('validation');
 function token(exp = Math.floor(Date.now() / 1000) + 300) {
   return signValidationClaims(
-    { ...initialRecord, purpose: 'warehouse-validation', origin, exp },
+    { ...scope, purpose: 'warehouse-validation', origin, exp },
     'warehouse-validation-v1:' + process.env.WAREHOUSE_VALIDATION_SECRET,
   );
 }
@@ -104,14 +107,17 @@ function validate(snapshot = submissionSnapshot(current), access = token(), mode
   return validateWarehouseCheckout(
     access,
     origin,
-    initialRecord.cartId,
-    initialRecord.revision,
+    scope.cartId,
+    scope.revision,
     mode,
     snapshot,
   );
 }
 beforeEach(() => {
-  record = clone(initialRecord);
+  scope = clone(initialRecord);
+  warehouse = clone(initialWarehouse);
+  record = clone(scope);
+  process.env.BIGCOMMERCE_STORE_HASH = scope.storeHash;
   available = 2;
   reads = 0;
   stockHook = async () => {};
@@ -234,4 +240,205 @@ test('documents that two concurrent validations are not an atomic reservation', 
   const results = await Promise.all([validate(), validate()]);
   assert.equal(results.length, 2);
   assert.deepEqual(results[0].submission, results[1].submission);
+});
+
+// Replay the Direct printed-card checkout shape using anonymous cart and line identifiers.
+function forneyPickup() {
+  Object.assign(scope, { storeHash: 'cujyjwkq5o', channelId: 1891700, warehouseId: 'forney' });
+  process.env.BIGCOMMERCE_STORE_HASH = scope.storeHash;
+  record = clone(scope);
+  Object.assign(warehouse, { id: 'forney', locationId: 1, allowShipping: true });
+  Object.assign(current, { grand_total: 1.01, shipping_cost_total_inc_tax: 0 });
+  Object.assign(current.cart, { channel_id: scope.channelId, customer_id: 4 });
+  locations = [
+    {
+      id: 1,
+      enabled: true,
+      address: {
+        address1: '8975 FM740',
+        city: 'Forney',
+        state: 'TX',
+        zip: '75126',
+        country_code: 'US',
+      },
+    },
+  ];
+  preferences = [
+    {
+      namespace: 'bc_storefront',
+      key: 'freight_fulfillment',
+      value: JSON.stringify({ fulfillmentMethod: 'pickup', version: 1 }),
+    },
+  ];
+  current.consignments = [
+    {
+      id: 'consignment',
+      line_item_ids: ['line'],
+      address: {
+        address1: '8975 FM740',
+        address2: '',
+        city: 'Forney',
+        state_or_province_code: 'TX',
+        state_or_province: 'Texas',
+        postal_code: '75126',
+        country_code: 'US',
+      },
+      selected_shipping_option: {
+        id: 'forney-pickup-rate',
+        type: 'shipping_pickupinstore',
+        description: 'Pick up at warehouse',
+        cost: 0,
+      },
+    },
+  ];
+}
+const openCheckout = () => validateWarehouseCheckout(token(), origin, scope.cartId, scope.revision);
+
+test('Direct $1.01 checkout and pre-submit confirm the same $0 shipping-origin pickup', async () => {
+  forneyPickup();
+  const opened = await openCheckout();
+  const confirmed = await validateWarehouseCheckout(token(), origin, scope.cartId, scope.revision, 'pickup');
+  assert.deepEqual(confirmed.verifiedInStorePickup, opened.verifiedInStorePickup);
+  const checked = await validate();
+  assert.deepEqual(checked.verifiedInStorePickup, opened.verifiedInStorePickup);
+  assert.deepEqual(checked.verifiedInStorePickup, {
+    cartId: scope.cartId,
+    locationId: 1,
+    consignmentId: 'consignment',
+    optionId: 'forney-pickup-rate',
+    description: 'Pick up at warehouse',
+    lineItemIds: ['line'],
+    address: {
+      address1: '8975 FM740',
+      address2: '',
+      city: 'Forney',
+      stateOrProvinceCode: 'TX',
+      postalCode: '75126',
+      countryCode: 'US',
+    },
+  });
+  assert.equal(checked.submission.grandTotal, 1.01);
+  assert.equal(checked.submission.consignments[0].pickupMethodId, null);
+  assert.equal(checked.submission.consignments[0].shippingOptionId, 'forney-pickup-rate');
+});
+
+for (const [reason, change] of [
+  [
+    'a paid option',
+    () => {
+      current.consignments[0].selected_shipping_option.cost = 0.01;
+    },
+  ],
+  [
+    'a renamed option',
+    () => {
+      current.consignments[0].selected_shipping_option.description = 'Free shipping';
+    },
+  ],
+  [
+    'nonzero freight',
+    () => {
+      current.shipping_cost_total_inc_tax = 1;
+    },
+  ],
+  [
+    'missing freight',
+    () => {
+      delete current.shipping_cost_total_inc_tax;
+    },
+  ],
+  [
+    'a different destination',
+    () => {
+      current.consignments[0].address.address2 = 'Other unit';
+    },
+  ],
+  [
+    'the wrong state',
+    () => {
+      current.consignments[0].address.state_or_province_code = 'WY';
+    },
+  ],
+  [
+    'a disabled location',
+    () => {
+      locations[0].enabled = false;
+    },
+  ],
+  [
+    'another warehouse',
+    () => {
+      warehouse.locationId = 2;
+    },
+  ],
+  [
+    'missing pickup preference',
+    () => {
+      preferences = [];
+    },
+  ],
+  [
+    'an invalid preference',
+    () => {
+      preferences[0].value = '{';
+    },
+  ],
+  [
+    'shipping preference',
+    () => {
+      preferences[0].value = '{"fulfillmentMethod":"ship","version":2}';
+    },
+  ],
+  [
+    'a missing line',
+    () => {
+      current.consignments[0].line_item_ids = [];
+    },
+  ],
+  [
+    'a duplicate line',
+    () => {
+      current.consignments[0].line_item_ids.push('line');
+    },
+  ],
+  [
+    'a guest cart',
+    () => {
+      current.cart.customer_id = 0;
+    },
+  ],
+  [
+    'another store',
+    () => {
+      scope.storeHash = 'another-store';
+      record.storeHash = scope.storeHash;
+      process.env.BIGCOMMERCE_STORE_HASH = scope.storeHash;
+    },
+  ],
+  [
+    'another channel',
+    () => {
+      scope.channelId = 37;
+      record.channelId = 37;
+      current.cart.channel_id = 37;
+    },
+  ],
+]) {
+  test(
+    'Direct in-store pickup rejects ' + reason + ' at checkout and before submission',
+    async () => {
+      forneyPickup();
+      change();
+      await assert.rejects(openCheckout(), { code: 'FULFILLMENT_CONFLICT' });
+      await assert.rejects(validate(), { code: 'SUBMISSION_CONFLICT' });
+    },
+  );
+}
+test('Direct pre-submit rechecks pickup preference after inventory verification', async () => {
+  forneyPickup();
+  await openCheckout();
+  stockHook = async () => {
+    preferences = [];
+  };
+  await assert.rejects(validate(), { code: 'SUBMISSION_CONFLICT' });
 });

@@ -15,6 +15,7 @@ import {
   WarehouseValidationError,
 } from './authorization';
 import { automaticInitializationEnabled, getWarehouses, warehousePreviewEnabled } from './config';
+import { type InStorePickupCheckout, readVerifiedInStorePickup } from './in-store-pickup';
 import { getEnabledWarehouses } from './locations';
 import {
   findWarehouseOperation,
@@ -30,7 +31,6 @@ import {
   StockDemand,
   Warehouse,
   warehouseCartKey,
-  WarehouseConsignment,
   WarehouseError,
   warehouseFulfillmentCompatible,
 } from './policy';
@@ -585,15 +585,14 @@ async function verifyWarehouseCart(cart: Cart) {
 
 export async function prepareWarehousePreview(cartId: string) {
   const { cart, record, warehouse } = await authorizeWarehouseInitialization(cartId);
-  const checkout = await api<{ consignments: WarehouseConsignment[] }>(
-    `checkouts/${encodeURIComponent(cartId)}`,
-  );
+  const checkout = await api<InStorePickupCheckout>(`checkouts/${encodeURIComponent(cartId)}`);
 
   if (
     !warehouseFulfillmentCompatible(
       warehouse,
       cart.line_items.physical_items.map((item) => item.id),
       checkout.consignments,
+      await readVerifiedInStorePickup(warehouse, cartId, checkout),
     )
   ) {
     // A new, session-authorized handoff resets fulfillment that belongs to the old warehouse.

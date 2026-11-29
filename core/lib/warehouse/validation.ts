@@ -9,12 +9,18 @@ import {
   WarehouseValidationError,
 } from './authorization';
 import { getWarehouseConfiguration, warehouseCheckoutOriginAllowed } from './config';
+import {
+  type InStorePickupCheckout,
+  readVerifiedInStorePickup,
+  type VerifiedInStorePickup,
+} from './in-store-pickup';
 import { getEnabledWarehouses } from './locations';
 import { readWarehouseRecord } from './persistence';
-import { WarehouseConsignment, warehouseFulfillmentCompatible } from './policy';
+import { type Warehouse, warehouseFulfillmentCompatible } from './policy';
 import { checkWarehouseStock } from './server';
 import {
   sameCheckout,
+  type SubmissionCheckout,
   submissionMatches,
   submissionSnapshot,
   SubmissionSnapshot,
@@ -65,23 +71,24 @@ export function createValidationAccess(
   };
 }
 
-interface Checkout {
-  grand_total: number;
-  id: string;
-  order_id: number | null;
-  cart: {
-    id: string;
-    channel_id: number;
-    line_items: {
-      physical_items: Array<{
-        id: string;
-        product_id: number;
-        variant_id: number;
-        quantity: number;
-      }>;
-    };
-  };
-  consignments: WarehouseConsignment[];
+type Checkout = SubmissionCheckout & InStorePickupCheckout & { order_id: number | null };
+
+async function assertCheckoutUnchanged(
+  checkout: Checkout,
+  warehouse: Warehouse,
+  pickup?: VerifiedInStorePickup,
+) {
+  const latest = await warehouseApi<Checkout>(`checkouts/${encodeURIComponent(checkout.id)}`);
+
+  if (
+    !sameCheckout(latest, checkout) ||
+    (pickup && !(await readVerifiedInStorePickup(warehouse, checkout.id, latest)))
+  )
+    throw new WarehouseValidationError(
+      'Checkout changed during verification. Review your checkout and retry.',
+      409,
+      'SUBMISSION_CONFLICT',
+    );
 }
 
 function allowedClaims(token: string, origin: string) {
@@ -170,7 +177,11 @@ export async function validateWarehouseCheckout(
       'CART_CHANGED',
     );
 
-  if (submission && !submissionMatches(warehouse, checkout, submission, requestedMode))
+  // Confirming pickup also refreshes the SDK configuration. Include the proof for the
+  // currently selected rate on that preflight, even before preferences are saved again.
+  const pickup = await readVerifiedInStorePickup(warehouse, cartId, checkout);
+
+  if (submission && !submissionMatches(warehouse, checkout, submission, requestedMode, pickup))
     throw new WarehouseValidationError(
       'Checkout changed or fulfillment is incomplete. Review your cart and delivery choice before retrying.',
       409,
@@ -202,6 +213,7 @@ export async function validateWarehouseCheckout(
       warehouse,
       items.map((item) => item.id),
       checkout.consignments,
+      pickup,
     )
   ) {
     throw new WarehouseValidationError(
@@ -211,17 +223,8 @@ export async function validateWarehouseCheckout(
     );
   }
 
-  if (submission) {
-    // Detect mutations while stock is being checked. This is not a lock/reservation.
-    const latest = await warehouseApi<Checkout>(`checkouts/${encodeURIComponent(cartId)}`);
-
-    if (!sameCheckout(latest, checkout))
-      throw new WarehouseValidationError(
-        'Checkout changed during verification. Review your checkout and retry.',
-        409,
-        'SUBMISSION_CONFLICT',
-      );
-  }
+  // Detect mutations while stock is being checked, including a changed pickup preference.
+  if (submission) await assertCheckoutUnchanged(checkout, warehouse, pickup);
 
   assertCurrentRecord(await readWarehouseRecord(cartId, claims.channelId), claims);
 
@@ -232,6 +235,7 @@ export async function validateWarehouseCheckout(
     warehouse,
     allowedModes: warehouse.allowShipping ? ['shipping', 'pickup'] : ['pickup'],
     expiresAt: claims.exp,
+    ...(pickup && { verifiedInStorePickup: pickup }),
     ...(submission ? { submission: submissionSnapshot(checkout) } : {}),
   };
 }

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
+import type { VerifiedInStorePickup } from './in-store-pickup';
 import { Warehouse, WarehouseConsignment, warehouseFulfillmentCompatible } from './policy';
 
 // Public, non-PII contract. A different backend can implement the same snapshot.
@@ -66,7 +67,11 @@ export function submissionSnapshot(checkout: SubmissionCheckout): SubmissionSnap
   };
 }
 
-export function submissionReady(warehouse: Warehouse, checkout: SubmissionCheckout): boolean {
+export function submissionReady(
+  warehouse: Warehouse,
+  checkout: SubmissionCheckout,
+  pickup?: VerifiedInStorePickup,
+): boolean {
   const items = checkout.cart.line_items.physical_items;
   const consignments = checkout.consignments;
 
@@ -77,6 +82,7 @@ export function submissionReady(warehouse: Warehouse, checkout: SubmissionChecko
       warehouse,
       items.map((item) => item.id),
       consignments,
+      pickup,
     ) &&
     consignments.every((consignment) =>
       consignment.selected_pickup_option
@@ -91,10 +97,11 @@ export function submissionMatches(
   checkout: SubmissionCheckout,
   expected: SubmissionSnapshot,
   requestedMode?: 'pickup' | 'shipping',
+  pickup?: VerifiedInStorePickup,
 ) {
   return (
     !requestedMode &&
-    submissionReady(warehouse, checkout) &&
+    submissionReady(warehouse, checkout, pickup) &&
     JSON.stringify(submissionSnapshot(checkout)) === JSON.stringify(expected)
   );
 }

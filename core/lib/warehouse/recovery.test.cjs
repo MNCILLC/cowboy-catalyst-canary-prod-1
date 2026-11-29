@@ -57,7 +57,7 @@ function load(name) {
         },
       };
     if (
-      ['./authorization', './policy', './check-test', './validation', './submission'].includes(id)
+      ['./authorization', './in-store-pickup', './policy', './check-test', './validation', './submission'].includes(id)
     )
       return load(id.slice(2));
     throw Error('Forbidden dependency: ' + id);
