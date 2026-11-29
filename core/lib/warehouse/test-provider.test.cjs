@@ -32,6 +32,7 @@ let current;
 let policy;
 let reads;
 let validations;
+let channelScope;
 let attempts;
 let mutate;
 let validationError;
@@ -102,9 +103,7 @@ function load(name) {
       return {
         getWarehouseConfiguration: () => ({
           mode: deploymentMode,
-          storeHash: '3olkgrdpfq',
-          channelId: 1912525,
-          checkoutOrigins: [origin, sandboxOrigin],
+          ...channelScope,
           warehouses: [
             { id: 'powell', pickupMethodId: 83, allowShipping: false },
             { id: 'forney', pickupMethodId: 84, allowShipping: true },
@@ -173,6 +172,8 @@ beforeEach(() => {
   acceptedMethodReads = 0;
   channelPage = () => channelResponse(channelMethodIds);
   deploymentMode = 'staging';
+  channelScope = { storeHash: '3olkgrdpfq', channelId: 1912525, checkoutOrigins: [origin, sandboxOrigin] };
+  delete process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED;
   offlineCheckEnabled = false;
   providerMode = 'test';
   providerReads = 0;
@@ -1972,4 +1973,61 @@ test('100-line normal carts keep grants within the existing standalone transport
 
   assert.ok(request.claim.token.length < 4096);
   assert.equal(attempts, 0);
+});
+
+test('Direct standard card requires its own switch, both discoveries and a current cart-bound grant', async () => {
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const { bigCommercePaymentsCard: card, directCardPolicy: direct } = load('test-provider-normal');
+  delete process.env.WAREHOUSE_TEST_PROVIDER_AUTHORIZATION;
+  process.env.BIGCOMMERCE_STORE_HASH = direct.storeHash;
+  channelScope = { ...direct, checkoutOrigins: [direct.origin] };
+  Object.assign(current.cart, { id: current.id, channel_id: direct.channelId });
+  const scope = { ...input(), origin: direct.origin };
+  const offers = async () => (await authorizeWarehousePayment(scope)).paymentAuthorizations;
+  const submit = (token, options = {}) =>
+    authorizeWarehousePayment(
+      { ...scope, submission: submissionSnapshot(current) },
+      {
+        token,
+        methodId: card.methodId,
+        gatewayId: null,
+        usesStoredInstrument: false,
+        shouldSaveInstrument: false,
+        ...options,
+      },
+    );
+  let graphCard = true;
+  channelPage = ({ channelId }) => {
+    assert.equal(channelId, String(direct.channelId));
+    return channelResponse(
+      graphCard ? [card.graphqlId, 'bigcommerce_payments.paypal'] : ['bigcommerce_payments.paypal'],
+    );
+  };
+  acceptedCardRows = [{ id: card.v3Id, type: 'card', test_mode: false }];
+  assert.deepEqual(await offers(), []);
+  process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED = 'true';
+  process.env.WAREHOUSE_TEST_PROVIDER_POLICY = JSON.stringify({ enabled: false });
+  const [grant] = await offers();
+  assert.equal(grant.methodId, card.methodId);
+  assert.equal(grant.gatewayId, null);
+  assert.equal(grant.allowSubmission, true);
+  await assert.rejects(submit(grant.token, { methodId: 'bigcommerce_payments_paypal' }));
+  await assert.rejects(submit(grant.token, { gatewayId: 'wallet' }));
+  await assert.rejects(submit(grant.token, { usesStoredInstrument: true }));
+  graphCard = false;
+  assert.deepEqual(await offers(), []);
+  graphCard = true;
+  acceptedCardRows = [];
+  await assert.rejects(submit(grant.token));
+  acceptedCardRows = [{ id: card.v3Id, type: 'card', test_mode: false }];
+  current.cart.customer_id++;
+  await assert.rejects(submit(grant.token));
+  current.cart.customer_id--;
+  process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED = 'false';
+  await assert.rejects(submit(grant.token));
+  process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED = 'true';
+  assert.equal(attempts, 0);
+  assert.equal((await submit(grant.token)).paymentClaimed, true);
+  assert.equal(attempts, 1);
+  assert.equal(providerReads, 0);
 });

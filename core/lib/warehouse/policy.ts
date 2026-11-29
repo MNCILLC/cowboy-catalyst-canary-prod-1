@@ -1,3 +1,5 @@
+import type { VerifiedInStorePickup } from './in-store-pickup';
+
 export interface Warehouse {
   id: string;
   label: string;
@@ -67,6 +69,7 @@ export function warehouseFulfillmentCompatible(
   warehouse: Warehouse,
   itemIds: string[],
   consignments: WarehouseConsignment[],
+  pickup?: VerifiedInStorePickup,
 ) {
   const assigned = consignments.flatMap((consignment) => consignment.line_item_ids);
 
@@ -80,10 +83,15 @@ export function warehouseFulfillmentCompatible(
       assigned.length === itemIds.length) &&
     consignments.every((consignment) =>
       consignment.selected_pickup_option
-        ? consignment.selected_pickup_option.pickup_method_id === warehouse.pickupMethodId
+        ? !consignment.selected_shipping_option &&
+          consignment.selected_pickup_option.pickup_method_id === warehouse.pickupMethodId
         : !consignment.selected_shipping_option ||
-          (warehouse.allowShipping &&
-            consignment.selected_shipping_option.type !== 'shipping_pickupinstore'),
+          (consignment.selected_shipping_option.type === 'shipping_pickupinstore'
+            ? !!pickup &&
+              pickup.locationId === warehouse.locationId &&
+              pickup.consignmentId === consignment.id &&
+              pickup.optionId === consignment.selected_shipping_option.id
+            : warehouse.allowShipping),
     )
   );
 }

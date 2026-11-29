@@ -36,6 +36,7 @@ class AuthorizationError extends Error {
       '~/lib/warehouse/authorization': { WarehouseValidationError: AuthorizationError },
       '~/lib/warehouse/policy': { WarehouseError: class extends Error {} },
       '~/lib/warehouse/test-provider-normal': {
+        directCardPolicy: { storeHash: 'cujyjwkq5o' },
         warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
         testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
       },
@@ -150,6 +151,7 @@ test('validate: provider claims retain strict transport and cannot mix with Chec
     '~/lib/warehouse/policy': { WarehouseError: class extends Error {} },
     '~/lib/warehouse/check-test-server': { authorizeCheckTest: async () => ({}) },
     '~/lib/warehouse/test-provider-normal': {
+      directCardPolicy: { storeHash: 'cujyjwkq5o' },
       warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
       testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
     },

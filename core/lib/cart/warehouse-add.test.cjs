@@ -45,6 +45,7 @@ function fixture(cartId, enabled = true) {
       }),
     },
     './pickup-handoff': {},
+    './in-store-pickup': {},
     './policy': policy,
     './shopper-carts': { getShopperWarehouseCarts: async () => undefined },
   });

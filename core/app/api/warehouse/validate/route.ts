@@ -6,7 +6,11 @@ import { authorizeCheckTest } from '~/lib/warehouse/check-test-server';
 import { warehouseCheckoutOriginAllowed, warehousePreviewEnabled } from '~/lib/warehouse/config';
 import { WarehouseError } from '~/lib/warehouse/policy';
 import { readSubmissionRecovery } from '~/lib/warehouse/recovery';
-import { testProviderHash, warehousePaymentMediaType } from '~/lib/warehouse/test-provider-normal';
+import {
+  directCardPolicy,
+  testProviderHash,
+  warehousePaymentMediaType,
+} from '~/lib/warehouse/test-provider-normal';
 import { authorizeWarehousePayment } from '~/lib/warehouse/test-provider-normal-server';
 import { authorizeTestProvider } from '~/lib/warehouse/test-provider-server';
 import { validateWarehouseCheckout } from '~/lib/warehouse/validation';
@@ -101,7 +105,8 @@ function usesPaymentContract(req: NextRequest, input: z.infer<typeof inputSchema
   if (
     input.checkTest ||
     input.testProvider ||
-    process.env.WAREHOUSE_TEST_PROVIDER_POLICY === undefined
+    (process.env.WAREHOUSE_TEST_PROVIDER_POLICY === undefined &&
+      process.env.BIGCOMMERCE_STORE_HASH !== directCardPolicy.storeHash)
   )
     return false;
 
@@ -205,6 +210,7 @@ export async function POST(req: NextRequest) {
       cartId: input.cartId,
       revision: input.revision,
       warehouseId: result.warehouse.id,
+      verifiedInStorePickup: result.verifiedInStorePickup,
       submission: input.submission,
     };
 

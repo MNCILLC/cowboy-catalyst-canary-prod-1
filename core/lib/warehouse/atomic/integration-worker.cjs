@@ -172,6 +172,7 @@ const files = [
   'lib/warehouse/config.ts',
   'lib/warehouse/configuration.ts',
   'lib/warehouse/locations.ts',
+  'lib/warehouse/in-store-pickup.ts',
   'lib/warehouse/policy.ts',
   'lib/warehouse/authorization.ts',
   'lib/warehouse/persistence.ts',
@@ -187,6 +188,7 @@ const files = [
 
 const fixtureModules = {
   '~/lib/warehouse/test-provider-normal': {
+    directCardPolicy: { storeHash: 'cujyjwkq5o' },
     warehousePaymentMediaType: 'application/vnd.warehouse.payment.v1+json',
     testProviderHash: (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex'),
   },

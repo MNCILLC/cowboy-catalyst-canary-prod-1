@@ -82,6 +82,18 @@ const savedPolicySchema = policySchema
   .pipe(policySchema);
 
 export type NormalTestProviderPolicy = z.infer<typeof policySchema>;
+// Production card authorization has its own scope and signing-policy fingerprint.
+export const directCardPolicy = {
+  id: 'cowboy-direct-standard-card-v1',
+  storeHash: 'cujyjwkq5o',
+  channelId: 1891700,
+  origin: 'https://checkout.buycowboy.com',
+  currencies: ['USD'],
+  grantTtlSeconds: 120,
+} as const;
+
+export type WarehouseGrantPolicy = NormalTestProviderPolicy | typeof directCardPolicy;
+
 export interface NormalTestProviderBinding {
   origin: string;
   cartId: string;
@@ -142,7 +154,7 @@ export interface WarehousePaymentClaim {
 }
 
 export function paymentAuthorization(
-  policy: NormalTestProviderPolicy,
+  policy: WarehouseGrantPolicy,
   binding: NormalTestProviderBinding,
   method: WarehousePaymentMethod,
   secret: string,
@@ -166,9 +178,10 @@ export function paymentAuthorization(
     if (method.gatewayId !== null) throw testProviderDenied();
     if (method.methodId === 'bigpaypay') purpose = cardPurpose;
     else if (method.methodId === 'cheque')
-      purpose = policy.allowHostedSandboxCheck
-        ? 'warehouse-hosted-sandbox-check-v1'
-        : 'warehouse-local-check-v1';
+      purpose =
+        'allowHostedSandboxCheck' in policy && policy.allowHostedSandboxCheck
+          ? 'warehouse-hosted-sandbox-check-v1'
+          : 'warehouse-local-check-v1';
     else throw testProviderDenied();
   }
 
@@ -180,7 +193,7 @@ export function paymentAuthorization(
 }
 
 function issueToken(
-  policy: NormalTestProviderPolicy,
+  policy: WarehouseGrantPolicy,
   binding: NormalTestProviderBinding,
   secret: string,
   purpose: string,
@@ -205,7 +218,7 @@ function issueToken(
 }
 
 function verifyToken(
-  policy: NormalTestProviderPolicy,
+  policy: WarehouseGrantPolicy,
   binding: NormalTestProviderBinding,
   secret: string,
   purpose: string,
