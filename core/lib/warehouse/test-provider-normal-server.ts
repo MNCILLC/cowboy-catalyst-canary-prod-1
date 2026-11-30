@@ -231,11 +231,19 @@ async function directPaymentMethods(checkout: TestCheckout) {
     directCardPolicy.channelId,
     checkout.cart.currency.code,
   );
+  const billing = checkout.billing_address;
+  const hasBilling = Boolean(
+    billing?.first_name?.trim() &&
+      billing.address1?.trim() &&
+      billing.city?.trim() &&
+      billing.country_code?.trim(),
+  );
+  const channelOffersCard = discovered.has(bigCommercePaymentsCard.methodId);
 
   // V3 verifies cards for a checkout. Offline methods are identified by channel
   // discovery and their native enabled codes in V2.
   const [card, offline] = await Promise.all([
-    discovered.has(bigCommercePaymentsCard.methodId)
+    channelOffersCard && hasBilling
       ? readCheckoutCardMethod(checkout.id, bigCommercePaymentsCard)
       : undefined,
     directOfflineMethods.some((id) => discovered.has(id))
@@ -243,6 +251,13 @@ async function directPaymentMethods(checkout: TestCheckout) {
       : undefined,
   ]);
   const available: WarehousePaymentMethod[] = card ? [{ ...card, allowSubmission: true }] : [];
+
+  if (channelOffersCard && !hasBilling)
+    available.push({
+      methodId: bigCommercePaymentsCard.methodId,
+      gatewayId: null,
+      allowSubmission: false,
+    });
 
   if (offline?.check && discovered.has('cheque'))
     available.push({ methodId: 'cheque', gatewayId: null, allowSubmission: true });

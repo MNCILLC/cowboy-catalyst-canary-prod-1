@@ -2007,6 +2007,17 @@ test('Direct standard card requires its own switch, both discoveries and a curre
   assert.deepEqual(await offers(), []);
   process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED = 'true';
   process.env.WAREHOUSE_TEST_PROVIDER_POLICY = JSON.stringify({ enabled: false });
+  current.billing_address = { country_code: 'US' };
+  const [preview] = await offers();
+  assert.equal(preview.methodId, card.methodId);
+  assert.equal(preview.gatewayId, null);
+  assert.equal(preview.allowSubmission, false);
+  await assert.rejects(submit(preview.token));
+  graphCard = false;
+  assert.deepEqual(await offers(), []);
+  graphCard = true;
+  current.billing_address = { first_name: 'Shopper', address1: '1 Main St', city: 'Forney', country_code: 'US' };
+  await assert.rejects(submit(preview.token));
   const [grant] = await offers();
   assert.equal(grant.methodId, card.methodId);
   assert.equal(grant.gatewayId, null);
@@ -2018,6 +2029,7 @@ test('Direct standard card requires its own switch, both discoveries and a curre
   assert.deepEqual(await offers(), []);
   graphCard = true;
   acceptedCardRows = [];
+  assert.deepEqual(await offers(), []);
   await assert.rejects(submit(grant.token));
   acceptedCardRows = [{ id: card.v3Id, type: 'card', test_mode: false }];
   current.cart.customer_id++;
@@ -2043,6 +2055,7 @@ for (const methodId of ['cheque', 'bankdeposit']) {
     Object.assign(current.cart, { id: current.id, channel_id: direct.channelId });
     const scope = { ...input(), origin: direct.origin };
     const graph = new Set([card.graphqlId, 'bigcommerce_offline.cheque', 'bigcommerce_offline.bank_deposit', 'bigcommerce_payments.paypal']);
+    current.billing_address = { first_name: 'Shopper', address1: '1 Main St', city: 'Forney', country_code: 'US' };
     const native = new Set(['cheque', 'bankdeposit', 'bigpaypay', 'bigcommerce_payments_paypal']);
     const graphId = methodId === 'cheque' ? 'bigcommerce_offline.cheque' : 'bigcommerce_offline.bank_deposit';
     channelPage = () => channelResponse([...graph]);

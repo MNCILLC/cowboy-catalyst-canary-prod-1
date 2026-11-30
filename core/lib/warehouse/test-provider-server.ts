@@ -22,6 +22,12 @@ import { validateWarehouseCheckout } from './validation';
 export interface TestCheckout extends SubmissionCheckout {
   id: string;
   order_id: number | null;
+  billing_address?: {
+    first_name?: string;
+    address1?: string;
+    city?: string;
+    country_code?: string;
+  } | null;
   cart: SubmissionCheckout['cart'] & {
     id: string;
     customer_id: number;

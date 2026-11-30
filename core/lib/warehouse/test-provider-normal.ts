@@ -142,7 +142,7 @@ export interface WarehousePaymentMethod {
   methodId: string;
   gatewayId: string | null;
   testMode?: true;
-  allowSubmission?: true;
+  allowSubmission?: boolean;
 }
 
 export interface WarehousePaymentClaim {
@@ -164,7 +164,8 @@ export function paymentAuthorization(
 ) {
   if (
     claim &&
-    (claim.methodId !== method.methodId ||
+    (method.allowSubmission === false ||
+      claim.methodId !== method.methodId ||
       claim.gatewayId !== method.gatewayId ||
       claim.usesStoredInstrument ||
       claim.shouldSaveInstrument)
@@ -172,7 +173,10 @@ export function paymentAuthorization(
     throw testProviderDenied();
 
   // Older hosted loaders sign the method into the purpose using one of these original names.
-  let purpose = JSON.stringify(['warehouse-payment-v1', method.methodId, method.gatewayId]);
+  // A token for mounting hosted fields can never become a claim after billing is saved.
+  const scope =
+    method.allowSubmission === false ? 'warehouse-payment-form-v1' : 'warehouse-payment-v1';
+  let purpose = JSON.stringify([scope, method.methodId, method.gatewayId]);
 
   if (legacy) {
     if (method.gatewayId !== null) throw testProviderDenied();
