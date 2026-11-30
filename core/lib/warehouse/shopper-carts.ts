@@ -10,6 +10,7 @@ import {
   readWarehouseRecord,
   warehousePersistenceIsAtomic,
 } from './persistence';
+import { WarehouseCartAlreadySaved } from './saved-cart-error';
 
 export class WarehouseCartSignInRequired extends WarehouseValidationError {
   constructor() {
@@ -60,6 +61,30 @@ export async function readOwnedCart<Cart extends OwnedCart>(
   return cart;
 }
 
+export async function readAssignedShopperCart(
+  id: string,
+  scope: ReturnType<typeof shopperScope>,
+  warehouseId: string,
+) {
+  await readOwnedCart(id, scope);
+
+  const record = await readWarehouseRecord(id, scope.channelId);
+
+  if (
+    record?.warehouseId !== warehouseId ||
+    record.cartId !== id ||
+    record.channelId !== scope.channelId ||
+    record.storeHash !== scope.storeHash
+  )
+    throw new WarehouseValidationError(
+      'Unable to verify your saved warehouse cart.',
+      409,
+      'INVALID_RECORD',
+    );
+
+  return id;
+}
+
 export async function getShopperWarehouseCarts<Cart extends OwnedCart>(
   channelId: number,
   initializeCreated: (cart: Cart, warehouseId: string) => Promise<void>,
@@ -108,6 +133,7 @@ export async function getShopperWarehouseCarts<Cart extends OwnedCart>(
     let cart: Cart;
 
     try {
+      if (typeof slot === 'string') return await readAssignedShopperCart(id, scope, warehouseId);
       cart = await readOwnedCart<Cart>(id, scope);
     } catch (error) {
       if (!(error instanceof WarehouseValidationError && error.status === 404)) throw error;
@@ -122,25 +148,8 @@ export async function getShopperWarehouseCarts<Cart extends OwnedCart>(
     }
 
     // A previous request may have received the native ID but lost the initialization response.
-    if (typeof slot !== 'string') {
-      await initializeCreated(cart, warehouseId);
-      await storage.shopperCart(scope, warehouseId, { expected: slot, next: id });
-
-      return id;
-    }
-
-    const record = await readWarehouseRecord(id, channelId);
-
-    if (
-      record?.warehouseId !== warehouseId ||
-      record.cartId !== id ||
-      record.storeHash !== scope.storeHash
-    )
-      throw new WarehouseValidationError(
-        'Unable to verify your saved warehouse cart.',
-        409,
-        'INVALID_RECORD',
-      );
+    await initializeCreated(cart, warehouseId);
+    await storage.shopperCart(scope, warehouseId, { expected: slot, next: id });
 
     return id;
   }
@@ -187,7 +196,11 @@ export async function getShopperWarehouseCarts<Cart extends OwnedCart>(
     }
 
     // Check an existing pointer for expiry before trying to reserve the empty slot.
-    if (typeof previous === 'string') await checkSlot(warehouseId);
+    if (typeof previous === 'string') {
+      const existing = await saved(warehouseId, previous);
+
+      if (existing) throw new WarehouseCartAlreadySaved(existing);
+    }
 
     const reservation = { creating: crypto.randomUUID() };
 

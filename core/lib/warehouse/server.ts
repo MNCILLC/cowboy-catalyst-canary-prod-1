@@ -37,6 +37,7 @@ import {
 import {
   getShopperWarehouseCarts,
   type LoginCart,
+  readAssignedShopperCart,
   readOwnedCart,
   shopperScope,
 } from './shopper-carts';
@@ -353,7 +354,22 @@ export async function recoverLoginWarehouseCart(
     return { cartId: cart.id };
   }
 
-  if (!pending.length) return;
+  if (!pending.length) {
+    if (candidate || !slots.some(({ slot }) => typeof slot === 'string')) return;
+
+    const enabled = await getEnabledWarehouses();
+    const warehouse = (await cookieWarehouse(enabled)) ?? getShippingOriginWarehouse(enabled);
+    const saved = slots.find(({ warehouseId }) => warehouseId === warehouse?.id)?.slot;
+
+    if (!warehouse || typeof saved !== 'string') return;
+
+    const cartId = await readAssignedShopperCart(saved, scope, warehouse.id);
+
+    await selectHandoffWarehouse(scope, warehouse.id);
+    await setWarehouseCookie(warehouse.id);
+
+    return { cartId };
+  }
 
   const selected = (await cookies()).get(COOKIE)?.value;
 

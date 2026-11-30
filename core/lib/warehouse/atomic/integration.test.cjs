@@ -364,6 +364,48 @@ test('two first adds reserve one shopper cart and a second process can finish it
   await expectError(winner, 'reserveFirstAdd', {}, 'CART_CHANGED', 409);
 });
 
+test('an empty native login restores only a verified cart for the selected warehouse or shipping origin', async () => {
+  const { cartId } = await setup(false);
+  const customerId = 704;
+  const cart = {
+    id: cartId,
+    customer_id: customerId,
+    channel_id: 37,
+    line_items: {
+      physical_items: [
+        { id: 'test-line', product_id: 9001, variant_id: 0, name: 'Test Product', quantity: 1 },
+      ],
+      digital_items: [],
+    },
+  };
+
+  await call(a, 'patch', { customerId, cart });
+  await call(a, 'initialize');
+  await call(b, 'patch', { customerId, cart, sessionCartId: null, cookie: null });
+
+  const login = (provider = 'password') => call(b, 'loginFirstAdd', { candidate: null, provider });
+  const restored = await login();
+
+  assert.equal(restored.cartId, cartId);
+  assert.deepEqual(restored.lines, cart.line_items.physical_items);
+  assert.equal((await call(b, 'context')).warehouse.id, 'forney');
+  await call(b, 'patch', { cookie: 'powell' });
+  assert.ok(!(await login()).cartId);
+  await call(b, 'patch', { cookie: null, forneyEnabled: false });
+  assert.ok(!(await login()).cartId);
+  await call(b, 'patch', { forneyEnabled: true, cart: { ...cart, customer_id: customerId + 1 } });
+  assert.ok(!(await login()).cartId);
+  await call(b, 'patch', { cart: { ...cart, channel_id: 38 } });
+  assert.ok(!(await login()).cartId);
+  await call(b, 'patch', { cart });
+  assert.equal((await login('jwt')).cartId, cartId);
+
+  const counts = await call(b, 'loginReservation');
+
+  assert.equal(counts.creates, 0);
+  assert.equal(counts.unexpectedMutations, 0);
+});
+
 test('a lost first-add response can recover only a matching cart with verified owner and channel', async () => {
   const { cartId } = await setup(false);
   const customerId = 88;

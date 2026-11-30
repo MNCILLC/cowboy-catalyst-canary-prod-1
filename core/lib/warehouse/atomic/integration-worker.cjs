@@ -168,6 +168,7 @@ const files = [
   'lib/map-section/address.ts',
   'lib/warehouse/server.ts',
   'lib/warehouse/shopper-carts.ts',
+  'lib/warehouse/saved-cart-error.ts',
   'lib/warehouse/pickup-handoff.ts',
   'lib/warehouse/config.ts',
   'lib/warehouse/configuration.ts',

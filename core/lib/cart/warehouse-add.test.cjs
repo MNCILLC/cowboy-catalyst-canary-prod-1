@@ -77,6 +77,86 @@ test('single-location mode permits an add form without warehouse fields', async 
   assert.equal(await fixture('cart-b', false)(null), undefined);
 });
 
+test('Add with an empty session reopens the verified saved cart without a native cart mutation', async (t) => {
+  const cartId = 'saved-forney';
+  const scope = { storeHash: 'direct-fixture', channelId: 37, customerId: 4 };
+  const previousStore = process.env.BIGCOMMERCE_STORE_HASH;
+
+  process.env.BIGCOMMERCE_STORE_HASH = scope.storeHash;
+  t.after(() => {
+    if (previousStore === undefined) delete process.env.BIGCOMMERCE_STORE_HASH;
+    else process.env.BIGCOMMERCE_STORE_HASH = previousStore;
+  });
+
+  const writes = [];
+  const savedCartError = loadTestModule('saved-cart-error.ts', {
+    './authorization': authorization,
+  });
+  const carts = loadTestModule('shopper-carts.ts', {
+    'server-only': {},
+    '~/client/queries/get-customer': { getSignedInWarehouseCustomerId: async () => 4 },
+    './api': {
+      warehouseApi: async (path) => {
+        assert.equal(path, `carts/${cartId}`);
+
+        return { id: cartId, customer_id: 4, channel_id: 37 };
+      },
+    },
+    './authorization': authorization,
+    './saved-cart-error': savedCartError,
+    './persistence': {
+      warehousePersistenceIsAtomic: () => true,
+      getAtomicWarehousePersistence: async () => ({
+        shopperCart: async (requested, warehouseId, mutation) => {
+          assert.deepEqual(requested, scope);
+          assert.equal(warehouseId, 'forney');
+          assert.equal(mutation, undefined);
+
+          return cartId;
+        },
+      }),
+      readWarehouseRecord: async () => ({ ...scope, cartId, warehouseId: 'forney' }),
+    },
+  });
+  const { createCart } = loadTestModule('../cart/create-cart.ts', {
+    '@bigcommerce/catalyst-client': require('@bigcommerce/catalyst-client'),
+    '~/auth': { getSessionCustomerAccessToken: async () => 'synthetic' },
+    '~/client': { client: { fetch: assert.fail } },
+    '~/client/graphql': { graphql: (doc) => doc },
+    '~/lib/currency': { getPreferredCurrencyCode: async () => 'USD' },
+    '~/lib/pro-use/server': { assertProUseLineItems: async () => {} },
+    '~/lib/wholesale-pricing': { assertPricingAccess: async () => {} },
+    '~/lib/warehouse/server': {
+      assertWarehouseItems: async () => ({ id: 'forney' }),
+      reserveNewCartWarehouse: async (id) =>
+        (await carts.getShopperWarehouseCarts(37, assert.fail)).reserve(id),
+    },
+  });
+  const { addToOrCreateCart } = loadTestModule('../cart/index.ts', {
+    'next/cache': { revalidateTag: () => {} },
+    'next-intl/server': { getLocale: async () => 'en', getTranslations: async () => (key) => key },
+    '~/auth': {
+      getAnonymousSession: async () => null,
+      auth: async () => ({ user: {} }),
+      updateSession: async ({ user }) => writes.push(user.cartId),
+    },
+    '~/client/tags': { TAGS: { cart: 'cart' } },
+    '~/i18n/routing': { redirect: ({ href }) => writes.push(href) },
+    '~/lib/cart/add-cart-line-item': { addCartLineItem: assert.fail },
+    '~/lib/cart/create-cart': { createCart },
+    '~/lib/cart/validate-cart': { validateCartId: assert.fail },
+    '~/lib/server-toast': { serverToast: { info: async (message) => writes.push(message) } },
+    '~/lib/warehouse/config': { warehousePreviewEnabled: () => true },
+    '~/lib/warehouse/saved-cart-error': savedCartError,
+    './error': {},
+  });
+  const form = new FormData();
+
+  form.set('displayedWarehouseCart', policy.warehouseCartKey(null, 'forney'));
+  await addToOrCreateCart(form, { lineItems: [{ productEntityId: 51, quantity: 1 }] });
+  assert.deepEqual(writes, [cartId, 'reviewRecoveredCart', '/cart']);
+});
+
 test('only a definite create rejection releases the first-add reservation', async () => {
   const clientErrors = require('@bigcommerce/catalyst-client');
   const noStock = new clientErrors.BigCommerceGQLError([

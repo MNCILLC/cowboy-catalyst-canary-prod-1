@@ -489,6 +489,7 @@
     "removeItem": "Remove item",
     "cartCombined": "We noticed you had items saved in a previous cart, so we've added them to your current cart for you.",
     "warehouseCartRecovered": "We recovered your original warehouse cart.",
+    "reviewRecoveredCart": "We reopened your saved warehouse cart. Review the quantities before adding more items.",
     "warehouseCartStillReserved": "Sign-in did not return the cart from your earlier add. Your warehouse cart is still reserved.",
     "warehouseRecoveryUnavailable": "We could not verify your warehouse cart. Please try again later.",
     "signInToRecover": "Sign in to recover your cart",
