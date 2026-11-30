@@ -115,6 +115,7 @@ export default async function Cart({ params }: Props) {
     return emptyState;
   }
 
+  const tProductSubmit = await getTranslations('Product.ProductDetails.Submit');
   const currencyCode = await getPreferredCurrencyCode();
   const data = await getCart({ cartId, currencyCode });
 
@@ -143,6 +144,52 @@ export default async function Cart({ params }: Props) {
     ...cart.lineItems.digitalItems,
   ].filter((item) => !('parentEntityId' in item) || !item.parentEntityId);
 
+  const getInventoryMessages = (
+    item: Exclude<(typeof lineItems)[number], { __typename: 'CartGiftCertificate' }>,
+  ) => {
+    if (!item.catalogProductWithOptionSelections) {
+      return { outOfStockMessage: tProductSubmit('unavailable') };
+    }
+
+    if (warehousePreview || item.__typename !== 'CartPhysicalItem') return;
+
+    if (item.stockPosition?.quantityOutOfStock === item.quantity) {
+      return {
+        outOfStockMessage: data.site.settings?.inventory?.showOutOfStockMessage
+          ? data.site.settings.inventory.defaultOutOfStockMessage
+          : undefined,
+      };
+    }
+
+    return {
+      quantityReadyToShipMessage:
+        data.site.settings?.inventory?.showQuantityOnHand && !!item.stockPosition?.quantityOnHand
+          ? t('quantityReadyToShip', {
+              quantity: Number(item.stockPosition.quantityOnHand),
+            })
+          : undefined,
+      quantityBackorderedMessage:
+        data.site.settings?.inventory?.showQuantityOnBackorder &&
+        !!item.stockPosition?.quantityBackordered
+          ? t('quantityOnBackorder', {
+              quantity: Number(item.stockPosition.quantityBackordered),
+            })
+          : undefined,
+      quantityOutOfStockMessage:
+        data.site.settings?.inventory?.showOutOfStockMessage &&
+        !!item.stockPosition?.quantityOutOfStock
+          ? t('partiallyAvailable', {
+              quantity: item.quantity - Number(item.stockPosition.quantityOutOfStock),
+            })
+          : undefined,
+      backorderMessage:
+        data.site.settings?.inventory?.showBackorderMessage &&
+        !!item.stockPosition?.quantityBackordered
+          ? (item.stockPosition.backorderMessage ?? undefined)
+          : undefined,
+    };
+  };
+
   const formattedLineItems = lineItems.map((item) => {
     if (item.__typename === 'CartGiftCertificate') {
       return {
@@ -164,47 +211,6 @@ export default async function Cart({ params }: Props) {
         productEntityId: 0,
         variantEntityId: 0,
       };
-    }
-
-    let inventoryMessages;
-
-    if (item.__typename === 'CartPhysicalItem') {
-      if (item.stockPosition?.quantityOutOfStock === item.quantity) {
-        inventoryMessages = {
-          outOfStockMessage: data.site.settings?.inventory?.showOutOfStockMessage
-            ? data.site.settings.inventory.defaultOutOfStockMessage
-            : undefined,
-        };
-      } else {
-        inventoryMessages = {
-          quantityReadyToShipMessage:
-            data.site.settings?.inventory?.showQuantityOnHand &&
-            !!item.stockPosition?.quantityOnHand
-              ? t('quantityReadyToShip', {
-                  quantity: Number(item.stockPosition.quantityOnHand),
-                })
-              : undefined,
-          quantityBackorderedMessage:
-            data.site.settings?.inventory?.showQuantityOnBackorder &&
-            !!item.stockPosition?.quantityBackordered
-              ? t('quantityOnBackorder', {
-                  quantity: Number(item.stockPosition.quantityBackordered),
-                })
-              : undefined,
-          quantityOutOfStockMessage:
-            data.site.settings?.inventory?.showOutOfStockMessage &&
-            !!item.stockPosition?.quantityOutOfStock
-              ? t('partiallyAvailable', {
-                  quantity: item.quantity - Number(item.stockPosition.quantityOutOfStock),
-                })
-              : undefined,
-          backorderMessage:
-            data.site.settings?.inventory?.showBackorderMessage &&
-            !!item.stockPosition?.quantityBackordered
-              ? (item.stockPosition.backorderMessage ?? undefined)
-              : undefined,
-        };
-      }
     }
 
     const catalogProduct = item.catalogProductWithOptionSelections;
@@ -248,11 +254,11 @@ export default async function Cart({ params }: Props) {
         .join(', '),
       title: item.name,
       image: item.image?.url ? { src: item.image.url, alt: item.name } : undefined,
-      href: new URL(item.url).pathname,
+      href: catalogProduct && URL.canParse(item.url) ? new URL(item.url).pathname : undefined,
       selectedOptions: item.selectedOptions,
       productEntityId: item.productEntityId,
       variantEntityId: item.variantEntityId,
-      inventoryMessages,
+      inventoryMessages: getInventoryMessages(item),
     };
   });
 
@@ -330,9 +336,7 @@ export default async function Cart({ params }: Props) {
         <CartComponent
           authenticationRequiredMessage={t('Errors.authenticationRequired')}
           cart={{
-            lineItems: warehousePreview
-              ? formattedLineItems.map((item) => ({ ...item, inventoryMessages: undefined }))
-              : formattedLineItems,
+            lineItems: formattedLineItems,
             subtotal: checkout?.subtotal?.value ?? 0,
             currencyCode: cart.currencyCode,
             // A previous hosted-checkout visit may have left a selected rate.

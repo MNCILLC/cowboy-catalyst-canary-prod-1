@@ -1,3 +1,4 @@
+import { BigCommerceGQLError } from '@bigcommerce/catalyst-client';
 import { cache } from 'react';
 
 import { getSessionCustomerAccessToken } from '~/auth';
@@ -324,8 +325,9 @@ type Variables = VariablesOf<typeof CartPageQuery>;
 export const getCart = async (variables: Variables) => {
   const customerAccessToken = await getSessionCustomerAccessToken();
 
-  const { data } = await client.fetch({
+  const { data, errors } = await client.fetch({
     document: CartPageQuery,
+    errorPolicy: 'auth',
     variables,
     customerAccessToken,
     fetchOptions: {
@@ -335,6 +337,22 @@ export const getCart = async (variables: Variables) => {
       },
     },
   });
+
+  // BigCommerce can return the saved line with a null catalog product after delisting.
+  if (
+    errors?.length &&
+    (!errors.every(
+      ({ message, path }) =>
+        message === 'Product is no longer available' &&
+        Array.isArray(path) &&
+        /^site\.cart\.lineItems\.(physicalItems|digitalItems)\.\d+\.catalogProductWithOptionSelections$/.test(
+          path.join('.'),
+        ),
+    ) ||
+      !data.site.cart)
+  ) {
+    throw new BigCommerceGQLError(errors);
+  }
 
   return data;
 };
