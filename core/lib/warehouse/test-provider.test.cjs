@@ -2031,3 +2031,54 @@ test('Direct standard card requires its own switch, both discoveries and a curre
   assert.equal(attempts, 1);
   assert.equal(providerReads, 0);
 });
+
+for (const methodId of ['cheque', 'bankdeposit']) {
+  test(`Direct ${methodId} requires both offline listings and shares one attempt with the card`, async () => {
+    const { authorizeWarehousePayment } = load('test-provider-normal-server');
+    const { bigCommercePaymentsCard: card, directCardPolicy: direct } = load('test-provider-normal');
+    delete process.env.WAREHOUSE_TEST_PROVIDER_AUTHORIZATION;
+    process.env.BIGCOMMERCE_STORE_HASH = direct.storeHash;
+    process.env.WAREHOUSE_DIRECT_STANDARD_CARD_ENABLED = 'true';
+    channelScope = { ...direct, checkoutOrigins: [direct.origin] };
+    Object.assign(current.cart, { id: current.id, channel_id: direct.channelId });
+    const scope = { ...input(), origin: direct.origin };
+    const graph = new Set([card.graphqlId, 'bigcommerce_offline.cheque', 'bigcommerce_offline.bank_deposit', 'bigcommerce_payments.paypal']);
+    const native = new Set(['cheque', 'bankdeposit', 'bigpaypay', 'bigcommerce_payments_paypal']);
+    const graphId = methodId === 'cheque' ? 'bigcommerce_offline.cheque' : 'bigcommerce_offline.bank_deposit';
+    channelPage = () => channelResponse([...graph]);
+    global.fetch = async (url) => {
+      assert.equal(url, `https://api.bigcommerce.com/stores/${direct.storeHash}/v2/payments/methods`);
+      return Response.json([...native].map((code) => ({ code, test_mode: false })));
+    };
+    acceptedCardRows = [{ id: card.v3Id, type: 'card', test_mode: false }];
+    const offers = async () => (await authorizeWarehousePayment(scope)).paymentAuthorizations;
+    const [cardGrant, ...offline] = await offers();
+    assert.equal(cardGrant.methodId, card.methodId);
+    assert.deepEqual(offline.map((g) => [g.methodId, g.gatewayId, g.allowSubmission]), [
+      ['cheque', null, true], ['bankdeposit', null, true],
+    ]);
+    const chosen = offline.find((g) => g.methodId === methodId);
+    const other = offline.find((g) => g.methodId !== methodId);
+    const submit = (grant, overrides = {}) => authorizeWarehousePayment(
+      { ...scope, submission: submissionSnapshot(current) },
+      { methodId: grant.methodId, gatewayId: null, token: grant.token, usesStoredInstrument: false, shouldSaveInstrument: false, ...overrides },
+    );
+    graph.delete(graphId);
+    assert.deepEqual((await offers()).map((g) => g.methodId), [card.methodId, other.methodId]);
+    await assert.rejects(submit(chosen));
+    graph.add(graphId);
+    native.delete(methodId);
+    await assert.rejects(submit(chosen));
+    native.add(methodId);
+    acceptedCardRows = [];
+    assert.deepEqual((await offers()).map((g) => g.methodId), ['cheque', 'bankdeposit']);
+    acceptedCardRows = [{ id: card.v3Id, type: 'card', test_mode: false }];
+    await assert.rejects(submit(chosen, { methodId: other.methodId }));
+    await assert.rejects(submit(chosen, { gatewayId: 'wallet' }));
+    await assert.rejects(submit(chosen, { methodId: 'bigcommerce_payments_paypal' }));
+    assert.equal(attempts, 0);
+    assert.equal((await submit(chosen)).paymentClaimed, true);
+    await assert.rejects(submit(cardGrant));
+    await assert.rejects(submit(other));
+  });
+}

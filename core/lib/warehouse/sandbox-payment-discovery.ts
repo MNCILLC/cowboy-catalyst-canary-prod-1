@@ -30,6 +30,7 @@ const paymentMethodsQuery = graphql(`
 // Exact Storefront entity IDs and corresponding SDK method IDs observed on the USD channel.
 const sdkMethodIds = new Map([
   ['bigcommerce_offline.cheque', 'cheque'],
+  ['bigcommerce_offline.bank_deposit', 'bankdeposit'],
   ['bigpaypay.credit_card', 'bigpaypay'],
   [bigCommercePaymentsCard.graphqlId, bigCommercePaymentsCard.methodId],
 ]);

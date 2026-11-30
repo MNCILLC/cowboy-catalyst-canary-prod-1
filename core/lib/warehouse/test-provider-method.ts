@@ -33,6 +33,7 @@ export async function readTestPaymentMethods(storeHash: string) {
     return {
       testProvider: matches.length === 1 && matches[0]?.test_mode === true,
       check: methods.filter((method) => method.code === 'cheque').length === 1,
+      bankDeposit: methods.filter((method) => method.code === 'bankdeposit').length === 1,
     };
   } catch {
     throw testProviderDenied('The Test payment provider could not be verified in test mode.');

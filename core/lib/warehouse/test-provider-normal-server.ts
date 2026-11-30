@@ -193,7 +193,13 @@ async function enabledMethods(
   return available;
 }
 
-function directCardWarehouse(
+const directOfflineMethods = ['cheque', 'bankdeposit'] as const;
+const directMethodIds = new Set<string>([
+  bigCommercePaymentsCard.methodId,
+  ...directOfflineMethods,
+]);
+
+function directPaymentWarehouse(
   config: ReturnType<typeof getWarehouseConfiguration>,
   input: SubmissionScope,
   attempt?: WarehousePaymentClaim,
@@ -208,10 +214,9 @@ function directCardWarehouse(
     readNormalTestProviderPolicy(process.env.WAREHOUSE_TEST_PROVIDER_POLICY) ||
     process.env.WAREHOUSE_TEST_PROVIDER_AUTHORIZATION ||
     process.env.WAREHOUSE_CHECK_TEST_AUTHORIZATION ||
-    (attempt &&
-      (attempt.methodId !== bigCommercePaymentsCard.methodId || attempt.gatewayId !== null))
+    (attempt && (!directMethodIds.has(attempt.methodId) || attempt.gatewayId !== null))
   )
-    throw testProviderDenied('Direct standard-card authorization is unavailable.');
+    throw testProviderDenied('Direct payment authorization is unavailable.');
 
   const warehouse = config.warehouses.find((entry) => entry.id === input.warehouseId);
 
@@ -220,18 +225,31 @@ function directCardWarehouse(
   return warehouse;
 }
 
-async function directCardMethods(checkout: TestCheckout) {
+async function directPaymentMethods(checkout: TestCheckout) {
   const { discoverSandboxPaymentMethods } = await import('./sandbox-payment-discovery');
   const discovered = await discoverSandboxPaymentMethods(
     directCardPolicy.channelId,
     checkout.cart.currency.code,
   );
 
-  if (!discovered.has(bigCommercePaymentsCard.methodId)) return [];
+  // V3 verifies cards for a checkout. Offline methods are identified by channel
+  // discovery and their native enabled codes in V2.
+  const [card, offline] = await Promise.all([
+    discovered.has(bigCommercePaymentsCard.methodId)
+      ? readCheckoutCardMethod(checkout.id, bigCommercePaymentsCard)
+      : undefined,
+    directOfflineMethods.some((id) => discovered.has(id))
+      ? readTestPaymentMethods(directCardPolicy.storeHash).catch(() => undefined)
+      : undefined,
+  ]);
+  const available: WarehousePaymentMethod[] = card ? [{ ...card, allowSubmission: true }] : [];
 
-  const card = await readCheckoutCardMethod(checkout.id, bigCommercePaymentsCard);
+  if (offline?.check && discovered.has('cheque'))
+    available.push({ methodId: 'cheque', gatewayId: null, allowSubmission: true });
+  if (offline?.bankDeposit && discovered.has('bankdeposit'))
+    available.push({ methodId: 'bankdeposit', gatewayId: null, allowSubmission: true });
 
-  return card ? [{ ...card, allowSubmission: true as const }] : [];
+  return available;
 }
 
 const acceptedCardsSchema = z.array(
@@ -357,7 +375,7 @@ export async function authorizeWarehousePayment(
   const configuration = getWarehouseConfiguration();
   const warehouse =
     'origin' in policy
-      ? directCardWarehouse(configuration, input, attempt)
+      ? directPaymentWarehouse(configuration, input, attempt)
       : normalWarehouse(policy, input, configuration);
 
   const checkout = await warehouseApi<TestCheckout>(
@@ -404,7 +422,7 @@ export async function authorizeWarehousePayment(
 
   const methods =
     'origin' in policy
-      ? await directCardMethods(checkout)
+      ? await directPaymentMethods(checkout)
       : await enabledMethods(policy, checkout, configuration.mode, legacy, attempt);
 
   await assertCheckoutCurrent(input, checkout);
@@ -412,7 +430,7 @@ export async function authorizeWarehousePayment(
   if ('origin' in policy) {
     const latestConfig = getWarehouseConfiguration();
 
-    directCardWarehouse(latestConfig, input, attempt);
+    directPaymentWarehouse(latestConfig, input, attempt);
     if (JSON.stringify(latestConfig) !== JSON.stringify(configuration)) throw testProviderDenied();
   } else {
     assertPolicyCurrent(policy, configuration);
