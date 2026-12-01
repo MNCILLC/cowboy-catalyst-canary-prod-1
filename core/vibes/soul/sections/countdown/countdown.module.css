@@ -119,6 +119,7 @@
   font-size: clamp(24px, 4.3cqi, 48px);
   font-weight: 700;
   line-height: 1.2;
+  letter-spacing: 0.05em;
   text-align: center;
   text-transform: uppercase;
   text-wrap: balance;
@@ -155,7 +156,7 @@
   font-size: 59cqi;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.055em;
+  letter-spacing: 0.06em;
   perspective: 600px;
   text-shadow: 0 2px 1px #000;
 }
@@ -192,7 +193,7 @@
   height: 110cqi;
   align-items: center;
   justify-content: center;
-  padding-right: 0.055em;
+  padding-left: 0.06em;
   line-height: 1;
 }
 
@@ -262,10 +263,10 @@
 .label {
   display: block;
   margin-top: 18px;
-  font-family: var(--font-family-roboto-condensed, 'Arial Narrow'), sans-serif;
+  font-family: 'Cowboy Countdown IFC Insane Rodeo', Georgia, serif;
   font-size: clamp(10px, 11cqi, 18px);
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   line-height: 1.4;
   text-transform: uppercase;
 }

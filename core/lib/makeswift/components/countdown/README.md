@@ -18,7 +18,7 @@ preferences disable flipping. Screen readers can inspect the timer without heari
 an announcement every second; completion is announced separately.
 
 Old West uses sunset ochre, terracotta silhouettes, dark brown split flaps, brass
-hinges, and cream numerals. The title and flip numerals use the locally bundled IFC Insane Rodeo Bold
+hinges, and cream numerals. The title, flip numerals, and unit labels use the locally bundled IFC Insane Rodeo Bold
 font supplied from the project owner’s installed fonts (see
 `vibes/soul/sections/countdown/FONT-NOTICE.txt`). No external font request is needed. The four-unit row becomes a two-by-two grid in containers at or below 400px.
 The registration's style selector is ready for additional appearances.
