@@ -2,25 +2,38 @@
 
 Add **Sections / Countdown** in Makeswift. Set **Title**, **Target date** (`YYYY-MM-DD`),
 **Target time** (`HH:MM` or `HH:MM:SS`, 24-hour), and **Style → Old West**. Margin,
-padding, and width use Makeswift's native responsive style controls. Clear the title
+padding, and width use Makeswift's native responsive style controls. Padding sets
+space inside the banner background and border; margin sets space outside it.
+Setting padding to 0 removes that inset. Clear the title
 to hide the heading. No target date is assumed.
+
+Use **Banner border color** and **Banner border thickness** to customize the single
+outer border. Thickness defaults to **1px**; set it to **0** to remove the border.
+Clear the color to restore the Old West default brown (`#81502d`). The decorative
+inner borders have been removed. Transparent background continues to hide the border.
+
+Use **Banner corner radius** to round the banner corners in pixels. It defaults
+to **0** (square corners). The background, frame, and clipping boundary follow the
+chosen radius; number tiles remain square. Clearing the control restores 0.
 
 Use **Banner height** to set a compact banner height in pixels. The title, square
 tiles, labels, and spacing shrink together to fit, including custom font sizes.
 Content stays centered and never stretches or enlarges beyond its natural size.
 The background fills the chosen height. Width changes and font loading automatically
 recalculate the fit. Leave the control empty or clear it to restore automatic height.
-Makeswift margin and padding still apply outside the banner.
+Makeswift padding remains inside the banner and is reserved before scaling the
+content to fit. Margin remains outside the banner. Very large padding can exceed
+a fixed banner height; reduce the padding or increase the height in that case.
 
 Use **Background image** to choose or upload an image for the entire banner. The
 image is centered and covers the banner without stretching; its edges may crop on
 narrow screens. Leaving the picker empty (the default), or clearing an image,
 restores the existing CSS sunset and landscape. Selecting an image replaces the
-sunset, landscape, and texture overlay; the frame and star remain.
+sunset, landscape, and texture overlay; the outer border remains. The decorative
+star and horizontal accents above the title have been removed.
 
 Enable **Transparent background** to show only the title, wooden number tiles, and
-unit labels over the surrounding page. The sunset, landscape, frame, and decorative
-star are hidden. The option defaults to off, preserving existing countdowns. Native
+unit labels over the surrounding page. The sunset, landscape, and border are hidden. The option defaults to off, preserving existing countdowns. Native
 margin, padding, and width controls still apply; both flip animations and the
 countdown’s clipping boundary continue to work. Setup and completion messages remain
 available when needed. Transparency takes priority over a selected background image;
@@ -66,6 +79,11 @@ but the accessible countdown value remains available.
 
 The effect uses a local SVG mask and a per-countdown SVG filter; it makes no external
 image requests. It leaves the tile image, title, labels, and timer behavior unchanged.
+
+Use **Tile spacing** to set the gap between tiles in pixels, including the gap
+between rows in the mobile two-by-two layout. Set it to **0** for no gap. Leave it
+empty or clear it to restore automatic responsive spacing. When a compact banner
+height scales the content down, tile spacing scales with it.
 
 Use **Tile background image** to choose or upload one image for all four number
 tiles. It is centered and cropped to cover each whole tile without stretching.

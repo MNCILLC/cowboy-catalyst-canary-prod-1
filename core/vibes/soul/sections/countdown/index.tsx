@@ -23,6 +23,7 @@ export interface CountdownProps {
   numberFontSize?: number;
   numberEffect?: 'none' | 'painted';
   tileBackgroundImage?: string;
+  tileSpacing?: number;
   targetDate?: string;
   targetTime?: string;
   appearance?: 'old-west';
@@ -30,12 +31,19 @@ export interface CountdownProps {
   transparentBackground?: boolean;
   backgroundImage?: string;
   bannerHeight?: number;
+  bannerCornerRadius?: number;
+  bannerBorderColor?: string;
+  bannerBorderThickness?: number;
 }
 
 const units = ['days', 'hours', 'minutes', 'seconds'] as const;
 
 function getFontSize(size?: number): number | undefined {
   return size != null && Number.isFinite(size) && size > 0 ? size : undefined;
+}
+
+function getNonNegativeSize(size: number, fallback = 0): number {
+  return Number.isFinite(size) ? Math.max(0, size) : fallback;
 }
 
 function useBannerFit(bannerHeight?: number) {
@@ -56,7 +64,13 @@ function useBannerFit(bannerHeight?: number) {
     const updateFit = () => {
       // Measure layout dimensions: transforms must not feed back into the next measurement.
       const naturalHeight = content.offsetHeight;
-      const availableHeight = scene.clientHeight;
+      const sceneStyle = getComputedStyle(scene);
+      const availableHeight = Math.max(
+        0,
+        scene.clientHeight -
+          parseFloat(sceneStyle.paddingTop) -
+          parseFloat(sceneStyle.paddingBottom),
+      );
       const scale = naturalHeight > 0 ? Math.min(1, availableHeight / naturalHeight) : 1;
       const offset = Math.max(0, (availableHeight - naturalHeight * scale) / 2);
 
@@ -215,6 +229,7 @@ export function Countdown({
   numberFontSize,
   numberEffect = 'none',
   tileBackgroundImage,
+  tileSpacing,
   targetDate = '',
   targetTime = '00:00',
   appearance = 'old-west',
@@ -222,11 +237,25 @@ export function Countdown({
   transparentBackground = false,
   backgroundImage = '',
   bannerHeight,
+  bannerCornerRadius = 0,
+  bannerBorderColor,
+  bannerBorderThickness = 1,
 }: CountdownProps) {
   const { sceneRef, contentRef, height, fit } = useBannerFit(bannerHeight);
   const headingId = useId();
   const paintFilterId = `${headingId}-paint`;
   const bannerImage = backgroundImage.trim();
+  const bannerStyle: CSSProperties & {
+    '--countdown-banner-radius': string;
+    '--countdown-banner-border-color'?: string;
+  } = {
+    '--countdown-banner-radius': `${getNonNegativeSize(bannerCornerRadius)}px`,
+    '--countdown-banner-border-color': bannerBorderColor,
+    borderWidth: getNonNegativeSize(bannerBorderThickness, 1),
+    height,
+    backgroundImage:
+      bannerImage && !transparentBackground ? `url(${JSON.stringify(bannerImage)})` : undefined,
+  };
   const [clock, setClock] = useState<{ target: number | null; now: number; input: string }>();
   const input = `${targetDate}/${targetTime}`;
 
@@ -272,10 +301,18 @@ export function Countdown({
     <section
       aria-label={title ? undefined : 'Countdown'}
       aria-labelledby={title ? headingId : undefined}
-      className={clsx(styles.root, className)}
+      className={clsx(
+        styles.root,
+        styles.scene,
+        Boolean(bannerImage) && styles.imageBackground,
+        transparentBackground && styles.transparent,
+        className,
+      )}
       data-countdown-effect={numberEffect}
       data-countdown-flip={flip}
       data-countdown-style={appearance}
+      ref={sceneRef}
+      style={bannerStyle}
     >
       {numberEffect === 'painted' && (
         <svg
@@ -312,67 +349,53 @@ export function Countdown({
           </defs>
         </svg>
       )}
+      <div aria-hidden="true" className={styles.landscape} />
       <div
-        className={clsx(
-          styles.scene,
-          Boolean(bannerImage) && styles.imageBackground,
-          transparentBackground && styles.transparent,
-        )}
-        ref={sceneRef}
-        style={{
-          height,
-          backgroundImage:
-            bannerImage && !transparentBackground
-              ? `url(${JSON.stringify(bannerImage)})`
-              : undefined,
-        }}
+        className={styles.content}
+        ref={contentRef}
+        style={
+          height === undefined ? undefined : { transform: `scale(${fit.scale})`, top: fit.offset }
+        }
       >
-        <div aria-hidden="true" className={styles.landscape} />
-        <div
-          className={styles.content}
-          ref={contentRef}
-          style={
-            height === undefined ? undefined : { transform: `scale(${fit.scale})`, top: fit.offset }
-          }
-        >
-          <div aria-hidden="true" className={styles.ornament}>
-            <span />★<span />
+        {Boolean(title) && (
+          <h2
+            className={styles.title}
+            id={headingId}
+            style={{ ...titleFont, color: titleColor, fontSize: getFontSize(titleFontSize) }}
+          >
+            {title}
+          </h2>
+        )}
+        <div aria-label={accessibleTime} aria-live="off" role="timer">
+          <div
+            aria-hidden="true"
+            className={styles.clock}
+            key={`${input}/${flip}`}
+            style={{ gap: tileSpacing == null ? undefined : getNonNegativeSize(tileSpacing) }}
+          >
+            {units.map((unit) => (
+              <FlipCard
+                flip={flip}
+                key={unit}
+                label={unit}
+                labelColor={labelColor}
+                labelFont={labelFont}
+                labelFontSize={labelFontSize}
+                numberColor={numberColor}
+                numberEffect={numberEffect}
+                numberFont={numberFont}
+                numberFontSize={numberFontSize}
+                numberOpacity={numberOpacity}
+                paintFilterId={paintFilterId}
+                tileBackgroundImage={tileBackgroundImage}
+                value={remaining ? String(remaining[unit]).padStart(2, '0') : '--'}
+              />
+            ))}
           </div>
-          {Boolean(title) && (
-            <h2
-              className={styles.title}
-              id={headingId}
-              style={{ ...titleFont, color: titleColor, fontSize: getFontSize(titleFontSize) }}
-            >
-              {title}
-            </h2>
-          )}
-          <div aria-label={accessibleTime} aria-live="off" role="timer">
-            <div aria-hidden="true" className={styles.clock} key={`${input}/${flip}`}>
-              {units.map((unit) => (
-                <FlipCard
-                  flip={flip}
-                  key={unit}
-                  label={unit}
-                  labelColor={labelColor}
-                  labelFont={labelFont}
-                  labelFontSize={labelFontSize}
-                  numberColor={numberColor}
-                  numberEffect={numberEffect}
-                  numberFont={numberFont}
-                  numberFontSize={numberFontSize}
-                  numberOpacity={numberOpacity}
-                  paintFilterId={paintFilterId}
-                  tileBackgroundImage={tileBackgroundImage}
-                  value={remaining ? String(remaining[unit]).padStart(2, '0') : '--'}
-                />
-              ))}
-            </div>
-          </div>
-          <p className={styles.status} role="status">
-            {status}
-          </p>
         </div>
+        <p className={styles.status} role="status">
+          {status}
+        </p>
       </div>
     </section>
   );

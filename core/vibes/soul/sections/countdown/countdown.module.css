@@ -15,37 +15,29 @@
   container-name: countdown-layout;
 }
 
+/* Makeswift's padding class overrides these defaults, including an explicit zero. */
+:where(.scene) {
+  padding: clamp(22px, 4.2%, 48px) clamp(20px, 5%, 64px) 14px;
+}
+
 .scene {
   box-sizing: border-box;
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid #81502d;
-  border-radius: 12px;
+  border: 1px solid var(--countdown-banner-border-color, #81502d);
+  border-radius: var(--countdown-banner-radius, 0px);
   background:
     radial-gradient(ellipse at 50% 8%, #fff0b5 0%, #f5c86b 36%, transparent 72%),
     linear-gradient(#d89347, #efb561 55%, #a4512e);
-  box-shadow:
-    inset 0 0 0 5px #f8d49480,
-    inset 0 0 0 7px #874a3050;
   color: #3c2015;
 }
 
-.scene::before,
 .scene::after {
   position: absolute;
   z-index: -1;
   pointer-events: none;
   content: '';
-}
-
-.scene::before {
-  inset: 12px;
-  border: 1px solid #75452c60;
-  border-radius: 5px;
-}
-
-.scene::after {
   inset: 0;
   opacity: 0.18;
   background: repeating-linear-gradient(0deg, transparent 0 3px, #75452c20 3px 4px);
@@ -95,23 +87,6 @@
 .content {
   transform-origin: top center;
   position: relative;
-  padding: clamp(22px, 4.2cqi, 48px) clamp(20px, 5cqi, 64px) 14px;
-}
-
-.ornament {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  color: #884325;
-  font-size: 20px;
-}
-
-.ornament span {
-  width: 60px;
-  height: 3px;
-  border-block: 1px solid #a66b37;
 }
 
 .title {
@@ -143,15 +118,11 @@
 
 .transparent {
   border-color: transparent;
-  border-radius: 0;
   background: none;
-  box-shadow: none;
 }
 
-.transparent::before,
 .transparent::after,
-.transparent .landscape,
-.transparent .ornament {
+.transparent .landscape {
   display: none;
 }
 
@@ -398,9 +369,6 @@
   }
   .label {
     margin-top: 12px;
-  }
-  .ornament {
-    margin-bottom: 10px;
   }
 }
 

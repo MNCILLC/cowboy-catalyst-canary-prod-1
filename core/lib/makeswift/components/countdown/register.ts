@@ -18,6 +18,26 @@ runtime.registerComponent(Countdown, {
   icon: 'text',
   props: {
     className: Style({ properties: [Style.Margin, Style.Padding, Style.Width] }),
+    bannerBorderColor: Color({
+      label: 'Banner border color',
+      description: 'Clear to use the selected style’s default border color.',
+    }),
+    bannerBorderThickness: Number({
+      label: 'Banner border thickness',
+      description: 'Border thickness in pixels. Set to 0 to remove the border.',
+      defaultValue: 1,
+      min: 0,
+      step: 1,
+      suffix: 'px',
+    }),
+    bannerCornerRadius: Number({
+      label: 'Banner corner radius',
+      description: 'Corner radius in pixels. Use 0 for square corners.',
+      defaultValue: 0,
+      min: 0,
+      step: 1,
+      suffix: 'px',
+    }),
     bannerHeight: Number({
       label: 'Banner height',
       description:
@@ -74,6 +94,14 @@ runtime.registerComponent(Countdown, {
         { value: 'painted', label: 'Painted' },
       ],
       defaultValue: 'none',
+    }),
+    tileSpacing: Number({
+      label: 'Tile spacing',
+      description:
+        'Gap between tiles in pixels, including rows on mobile. Leave empty for automatic spacing.',
+      min: 0,
+      step: 1,
+      suffix: 'px',
     }),
     tileBackgroundImage: Image({
       label: 'Tile background image',
