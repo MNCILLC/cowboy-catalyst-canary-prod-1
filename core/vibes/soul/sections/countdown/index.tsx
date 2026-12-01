@@ -13,6 +13,7 @@ export interface CountdownProps {
   targetTime?: string;
   appearance?: 'old-west';
   flip?: 'half' | 'full';
+  transparentBackground?: boolean;
 }
 
 const units = ['days', 'hours', 'minutes', 'seconds'] as const;
@@ -91,6 +92,7 @@ export function Countdown({
   targetTime = '00:00',
   appearance = 'old-west',
   flip = 'half',
+  transparentBackground = false,
 }: CountdownProps) {
   const headingId = useId();
   const [clock, setClock] = useState<{ target: number | null; now: number; input: string }>();
@@ -142,7 +144,7 @@ export function Countdown({
       data-countdown-flip={flip}
       data-countdown-style={appearance}
     >
-      <div className={styles.scene}>
+      <div className={clsx(styles.scene, transparentBackground && styles.transparent)}>
         <div aria-hidden="true" className={styles.landscape} />
         <div className={styles.content}>
           <div aria-hidden="true" className={styles.ornament}>

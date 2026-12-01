@@ -1,4 +1,4 @@
-import { Select, Style, TextInput } from '@makeswift/runtime/controls';
+import { Checkbox, Select, Style, TextInput } from '@makeswift/runtime/controls';
 
 import { Countdown } from '@/vibes/soul/sections/countdown';
 import { runtime } from '~/lib/makeswift/runtime';
@@ -26,6 +26,12 @@ runtime.registerComponent(Countdown, {
         { value: 'full', label: 'Full' },
       ],
       defaultValue: 'half',
+    }),
+    transparentBackground: Checkbox({
+      label: 'Transparent background',
+      description:
+        'Show only the title, wooden number tiles, and labels over your page background.',
+      defaultValue: false,
     }),
     appearance: Select({
       label: 'Style',

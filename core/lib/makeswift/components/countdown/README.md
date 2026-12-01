@@ -5,6 +5,13 @@ Add **Sections / Countdown** in Makeswift. Set **Title**, **Target date** (`YYYY
 padding, and width use Makeswift's native responsive style controls. Clear the title
 to hide the heading. No target date is assumed.
 
+Enable **Transparent background** to show only the title, wooden number tiles, and
+unit labels over the surrounding page. The sunset, landscape, frame, and decorative
+star are hidden. The option defaults to off, preserving existing countdowns. Native
+margin, padding, and width controls still apply; both flip animations and the
+countdown’s clipping boundary continue to work. Setup and completion messages remain
+available when needed.
+
 The target is interpreted in **each visitor's local time zone**, so a 9 PM target
 ends at 9 PM wherever the visitor is. Visitors in different zones will reach zero
 at different instants. Invalid dates and nonexistent local times during the spring
@@ -29,7 +36,7 @@ at zero with “The wait is over!” Past targets also display zero. Reduced-mot
 preferences disable flipping. Screen readers can inspect the timer without hearing
 an announcement every second; completion is announced separately.
 
-Old West uses sunset ochre, terracotta silhouettes, dark brown tiles, brass hinges
+Old West uses sunset ochre, terracotta silhouettes, rustic walnut wood tiles, brass hinges
 in Half mode, and cream numerals. The title, flip numerals, and unit labels use the locally bundled IFC Insane Rodeo Bold
 font supplied from the project owner’s installed fonts (see
 `vibes/soul/sections/countdown/FONT-NOTICE.txt`). No external font request is needed. The four-unit row becomes a two-by-two grid in containers at or below 400px.
@@ -40,3 +47,8 @@ plus formatting, ESLint, and TypeScript checks. Browser checks should cover desk
 and mobile widths, both Flip modes, changing Flip during a transition, native style
 controls, changing the target, invalid dates,
 expiration, reduced motion, and multiple independent timers.
+
+The number tiles share a locally bundled `rustic-wood.webp` texture generated with
+the built-in image-generation tool: dark, weathered walnut with horizontal grain,
+subtle knots, and scratches. Half mode aligns the top and bottom halves of the same
+texture; Full mode carries the entire texture with the falling tile.
