@@ -19,7 +19,10 @@ runtime.registerComponent(Countdown, {
   props: {
     className: Style({ properties: [Style.Margin, Style.Padding, Style.Width] }),
     title: TextInput({ label: 'Title', defaultValue: 'The countdown is on' }),
-    titleColor: Color({ label: 'Title color', defaultValue: '#3c2015' }),
+    titleColor: Color({
+      label: 'Title color',
+      description: 'Clear to use the selected style’s default title color.',
+    }),
     titleFont: Font({
       label: 'Title font',
       description: 'Clear to use the selected style’s default title font.',
@@ -31,7 +34,10 @@ runtime.registerComponent(Countdown, {
       step: 1,
       suffix: 'px',
     }),
-    numberColor: Color({ label: 'Number color', defaultValue: '#ffe7a7' }),
+    numberColor: Color({
+      label: 'Number color',
+      description: 'Clear to use the selected style’s default number color.',
+    }),
     numberFont: Font({
       label: 'Number font',
       description: 'Clear to use the selected style’s default number font.',
@@ -51,8 +57,8 @@ runtime.registerComponent(Countdown, {
     }),
     labelColor: Color({
       label: 'Label color',
-      description: 'Color of the Days, Hours, Minutes, and Seconds labels.',
-      defaultValue: '#3c2015',
+      description:
+        'Color of all four unit labels. Clear to use the selected style’s default label color.',
     }),
     labelFont: Font({
       label: 'Label font',

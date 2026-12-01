@@ -22,7 +22,11 @@ turning it off shows the saved image again.
 Use **Title color** for the heading and **Label color** for all four unit labels
 (Days, Hours, Minutes, Seconds). Both default to the existing dark brown and work
 with either background setting. **Number color** controls all four number tiles,
-including their animated faces, and defaults to the existing cream. The wooden tiles
+including their animated faces, and defaults to the existing cream. Each color picker
+can be cleared independently to use the selected style’s default: dark brown
+(`#3c2015`) for the Old West title and labels, and cream (`#ffe7a7`) for its numbers.
+Clearing a color preserves font and size overrides. Existing explicitly selected
+colors remain selected until cleared. The wooden tiles
 have square corners and a 1:1 aspect ratio at every container size in both Half and
 Full modes. Font size changes do not change tile dimensions.
 **Title font**, **Label font**, and **Number font** independently select the family,
