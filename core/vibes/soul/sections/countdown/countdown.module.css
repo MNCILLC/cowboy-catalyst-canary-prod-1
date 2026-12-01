@@ -1,0 +1,329 @@
+@font-face {
+  font-family: 'Cowboy Countdown IFC Insane Rodeo';
+  src: url('./ifc-insane-rodeo-bold.ttf') format('truetype');
+  font-display: swap;
+  size-adjust: 150%;
+  ascent-override: 75%;
+  descent-override: 25%;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.root {
+  min-width: 0;
+  container-type: inline-size;
+  container-name: countdown-layout;
+}
+
+.scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #81502d;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 50% 8%, #fff0b5 0%, #f5c86b 36%, transparent 72%),
+    linear-gradient(#d89347, #efb561 55%, #a4512e);
+  box-shadow:
+    inset 0 0 0 5px #f8d49480,
+    inset 0 0 0 7px #874a3050;
+  color: #3c2015;
+}
+
+.scene::before,
+.scene::after {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+}
+
+.scene::before {
+  inset: 12px;
+  border: 1px solid #75452c60;
+  border-radius: 5px;
+}
+
+.scene::after {
+  inset: 0;
+  opacity: 0.18;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #75452c20 3px 4px);
+}
+
+.landscape {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.landscape::before,
+.landscape::after {
+  position: absolute;
+  inset: 40% -1px 0;
+  content: '';
+  background: #a14e2d26;
+  clip-path: polygon(
+    0 30%,
+    8% 42%,
+    14% 32%,
+    23% 63%,
+    32% 69%,
+    37% 50%,
+    40% 49%,
+    43% 68%,
+    57% 78%,
+    66% 62%,
+    71% 32%,
+    75% 30%,
+    80% 57%,
+    91% 40%,
+    100% 16%,
+    100% 100%,
+    0 100%
+  );
+}
+
+.landscape::after {
+  inset: 60% -1px 0;
+  background: #6e2c2024;
+  transform: scaleX(-1);
+}
+
+.content {
+  position: relative;
+  padding: clamp(22px, 4.2cqi, 48px) clamp(20px, 5cqi, 64px) 14px;
+}
+
+.ornament {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: #884325;
+  font-size: 20px;
+}
+
+.ornament span {
+  width: 60px;
+  height: 3px;
+  border-block: 1px solid #a66b37;
+}
+
+.title {
+  margin: 0 auto clamp(24px, 4cqi, 40px);
+  max-width: 30ch;
+  font-family: 'Cowboy Countdown IFC Insane Rodeo', Georgia, serif;
+  font-size: clamp(24px, 4.3cqi, 48px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px #fff0b180;
+}
+
+.clock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 2.2cqi, 26px);
+  max-width: 920px;
+  margin-inline: auto;
+}
+
+.unit {
+  min-width: 0;
+  text-align: center;
+  container-type: inline-size;
+}
+
+.card {
+  position: relative;
+  height: 110cqi;
+  border: 1px solid #c18a48;
+  border-radius: 10px;
+  background: #271b16;
+  box-shadow:
+    0 5px 0 #392317,
+    0 10px 15px #50271340,
+    inset 0 0 0 3px #ffe0a31a;
+  color: #ffe7a7;
+  font-family: 'Cowboy Countdown IFC Insane Rodeo', Georgia, serif;
+  font-size: 59cqi;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  perspective: 600px;
+  text-shadow: 0 2px 1px #000;
+}
+
+.card[data-digits='3'] {
+  font-size: 40cqi;
+}
+.card[data-digits='4'] {
+  font-size: 30cqi;
+}
+.card[data-digits='5'] {
+  font-size: 24cqi;
+}
+.card[data-digits='6'] {
+  font-size: 20cqi;
+}
+.card[data-digits='7'] {
+  font-size: 17cqi;
+}
+
+.half {
+  position: absolute;
+  inset-inline: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  background: linear-gradient(110deg, #513a29, #35251d 60%, #433023);
+}
+
+.half span {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  height: 110cqi;
+  align-items: center;
+  justify-content: center;
+  padding-right: 0.055em;
+  line-height: 1;
+}
+
+.top {
+  top: 0;
+  border-radius: 9px 9px 0 0;
+  border-bottom: 1px solid #160f0b;
+  box-shadow: inset 0 1px 0 #ffe5a63d;
+  transform-origin: bottom;
+}
+
+.top span {
+  top: 0;
+}
+
+.bottom {
+  bottom: 0;
+  border-top: 1px solid #000;
+  border-radius: 0 0 9px 9px;
+  background: linear-gradient(110deg, #35251d, #251a15 65%, #32231b);
+  box-shadow: inset 0 1px 0 #ffe5a614;
+  transform-origin: top;
+}
+
+.bottom span {
+  bottom: 0;
+}
+
+.flaps {
+  position: absolute;
+  inset: 0;
+  perspective: 600px;
+}
+.flipTop {
+  z-index: 3;
+  animation: fold-down 280ms ease-in forwards;
+}
+.waitingBottom {
+  z-index: 1;
+  animation: hide-old 560ms step-end forwards;
+}
+.flipBottom {
+  z-index: 2;
+  transform: rotateX(90deg);
+  animation: unfold-down 280ms 280ms ease-out forwards;
+}
+
+.hingeLeft,
+.hingeRight {
+  position: absolute;
+  z-index: 4;
+  top: calc(50% - 6px);
+  width: 5px;
+  height: 12px;
+  border: 1px solid #342015;
+  border-radius: 2px;
+  background: linear-gradient(#f4cb7a, #926236 50%, #d4a057);
+}
+
+.hingeLeft {
+  left: -2px;
+}
+.hingeRight {
+  right: -2px;
+}
+
+.label {
+  display: block;
+  margin-top: 18px;
+  font-family: var(--font-family-roboto-condensed, 'Arial Narrow'), sans-serif;
+  font-size: clamp(10px, 11cqi, 18px);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@keyframes fold-down {
+  from {
+    transform: rotateX(0);
+  }
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes unfold-down {
+  from {
+    transform: rotateX(90deg);
+  }
+  to {
+    transform: rotateX(0);
+  }
+}
+
+@keyframes hide-old {
+  to {
+    visibility: hidden;
+  }
+}
+
+@container countdown-layout (max-width: 400px) {
+  .clock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 16px;
+  }
+  .card {
+    height: 85cqi;
+    font-size: 52cqi;
+  }
+  .half span {
+    height: 85cqi;
+  }
+  .label {
+    margin-top: 12px;
+  }
+  .ornament {
+    margin-bottom: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flaps {
+    display: none;
+  }
+}
