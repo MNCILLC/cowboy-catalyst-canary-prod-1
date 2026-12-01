@@ -49,6 +49,15 @@ runtime.registerComponent(Countdown, {
       step: 1,
       suffix: 'px',
     }),
+    numberEffect: Select({
+      label: 'Effect',
+      description: 'Finish applied to the numbers. Painted adds dry-brush texture and rough edges.',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'painted', label: 'Painted' },
+      ],
+      defaultValue: 'none',
+    }),
     tileBackgroundImage: Image({
       label: 'Tile background image',
       description:

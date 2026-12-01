@@ -45,6 +45,16 @@ animated faces in both modes. Leave it empty to retain automatic responsive sizi
 and the smaller sizes used for longer day counts. Clearing a size restores that
 automatic sizing.
 
+**Effect** applies to the numbers only:
+
+- **None** (default) keeps the existing clean lettering.
+- **Painted** adds uneven brush edges and dry-brush streaks through the selected
+  number color. The chosen font and size are retained. Texture is aligned across
+  the split faces and moves with the complete falling tile in Full mode.
+
+The effect uses a local SVG mask and a per-countdown SVG filter; it makes no external
+image requests. It leaves the tile image, title, labels, and timer behavior unchanged.
+
 Use **Tile background image** to choose or upload one image for all four number
 tiles. It is centered and cropped to cover each whole tile without stretching.
 Half mode aligns the two cropped halves of the same image; Full mode carries it

@@ -20,6 +20,7 @@ export interface CountdownProps {
   numberColor?: string;
   numberFont?: CountdownFont;
   numberFontSize?: number;
+  numberEffect?: 'none' | 'painted';
   tileBackgroundImage?: string;
   targetDate?: string;
   targetTime?: string;
@@ -44,7 +45,9 @@ function FlipCard({
   numberColor,
   numberFont,
   numberFontSize,
+  numberEffect,
   tileBackgroundImage,
+  paintFilterId,
   flip,
 }: {
   value: string;
@@ -55,8 +58,10 @@ function FlipCard({
   numberColor?: string;
   numberFont?: CountdownFont;
   numberFontSize?: number;
+  numberEffect?: 'none' | 'painted';
   tileBackgroundImage?: string;
   flip: 'half' | 'full';
+  paintFilterId: string;
 }) {
   const [frame, setFrame] = useState({ current: value, previous: value });
 
@@ -65,23 +70,29 @@ function FlipCard({
 
   const animate = frame.previous !== '--' && frame.current !== '--' && frame.previous !== value;
   const tileImage = tileBackgroundImage?.trim();
-  const cardStyle: CSSProperties & { '--countdown-tile-image'?: string } = {
+  const cardStyle: CSSProperties & {
+    '--countdown-tile-image'?: string;
+    '--countdown-paint-filter'?: string;
+  } = {
     ...numberFont,
     color: numberColor,
     fontSize: getFontSize(numberFontSize),
     '--countdown-tile-image': tileImage ? `url(${JSON.stringify(tileImage)})` : undefined,
+    '--countdown-paint-filter': numberEffect === 'painted' ? `url("#${paintFilterId}")` : undefined,
   };
 
   return (
     <div className={styles.unit}>
       <div
-        className={styles.card}
+        className={clsx(styles.card, numberEffect === 'painted' && styles.painted)}
         data-digits={Math.max(value.length, frame.previous.length)}
         style={cardStyle}
       >
         {flip === 'full' ? (
           <>
-            <div className={styles.fullFace}>{value}</div>
+            <div className={styles.fullFace}>
+              <span className={styles.numeral}>{value}</span>
+            </div>
             {animate && (
               <div
                 className={clsx(styles.fullFace, styles.fullFall)}
@@ -100,28 +111,28 @@ function FlipCard({
                   tile.style.setProperty('--countdown-fall-distance', `${distance}px`);
                 }}
               >
-                {frame.previous}
+                <span className={styles.numeral}>{frame.previous}</span>
               </div>
             )}
           </>
         ) : (
           <>
             <div className={clsx(styles.half, styles.top)}>
-              <span>{value}</span>
+              <span className={styles.numeral}>{value}</span>
             </div>
             <div className={clsx(styles.half, styles.bottom)}>
-              <span>{value}</span>
+              <span className={styles.numeral}>{value}</span>
             </div>
             {animate && (
               <div className={styles.flaps} key={`${frame.previous}-${value}`}>
                 <div className={clsx(styles.half, styles.top, styles.flipTop)}>
-                  <span>{frame.previous}</span>
+                  <span className={styles.numeral}>{frame.previous}</span>
                 </div>
                 <div className={clsx(styles.half, styles.bottom, styles.waitingBottom)}>
-                  <span>{frame.previous}</span>
+                  <span className={styles.numeral}>{frame.previous}</span>
                 </div>
                 <div className={clsx(styles.half, styles.bottom, styles.flipBottom)}>
-                  <span>{value}</span>
+                  <span className={styles.numeral}>{value}</span>
                 </div>
               </div>
             )}
@@ -150,6 +161,7 @@ export function Countdown({
   numberColor,
   numberFont,
   numberFontSize,
+  numberEffect = 'none',
   tileBackgroundImage,
   targetDate = '',
   targetTime = '00:00',
@@ -159,6 +171,7 @@ export function Countdown({
   backgroundImage = '',
 }: CountdownProps) {
   const headingId = useId();
+  const paintFilterId = `${headingId}-paint`;
   const bannerImage = backgroundImage.trim();
   const [clock, setClock] = useState<{ target: number | null; now: number; input: string }>();
   const input = `${targetDate}/${targetTime}`;
@@ -206,9 +219,45 @@ export function Countdown({
       aria-label={title ? undefined : 'Countdown'}
       aria-labelledby={title ? headingId : undefined}
       className={clsx(styles.root, className)}
+      data-countdown-effect={numberEffect}
       data-countdown-flip={flip}
       data-countdown-style={appearance}
     >
+      {numberEffect === 'painted' && (
+        <svg
+          aria-hidden="true"
+          className={styles.effectDefinitions}
+          focusable="false"
+          height="0"
+          width="0"
+        >
+          <defs>
+            <filter
+              colorInterpolationFilters="sRGB"
+              height="110%"
+              id={paintFilterId}
+              width="110%"
+              x="-5%"
+              y="-5%"
+            >
+              <feTurbulence
+                baseFrequency="0.035 0.25"
+                numOctaves="2"
+                result="brushNoise"
+                seed="7"
+                type="fractalNoise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="brushNoise"
+                scale="1"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          </defs>
+        </svg>
+      )}
       <div
         className={clsx(
           styles.scene,
@@ -247,8 +296,10 @@ export function Countdown({
                   labelFont={labelFont}
                   labelFontSize={labelFontSize}
                   numberColor={numberColor}
+                  numberEffect={numberEffect}
                   numberFont={numberFont}
                   numberFontSize={numberFontSize}
+                  paintFilterId={paintFilterId}
                   tileBackgroundImage={tileBackgroundImage}
                   value={remaining ? String(remaining[unit]).padStart(2, '0') : '--'}
                 />
