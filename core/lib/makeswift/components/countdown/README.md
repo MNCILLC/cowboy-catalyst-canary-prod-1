@@ -23,7 +23,30 @@ Use **Title color** for the heading and **Label color** for all four unit labels
 (Days, Hours, Minutes, Seconds). Both default to the existing dark brown and work
 with either background setting. **Number color** controls all four number tiles,
 including their animated faces, and defaults to the existing cream. The wooden tiles
-have square corners in both Half and Full modes, including their animated faces.
+have square corners and a 1:1 aspect ratio at every container size in both Half and
+Full modes. Font size changes do not change tile dimensions.
+**Title font**, **Label font**, and **Number font** independently select the family,
+weight, and style for the heading, all four unit labels, and the numbers. Each picker
+is optional and can be cleared independently to use the selected style’s default.
+For Old West, that is locally bundled IFC Insane Rodeo Bold, bold weight, normal
+(non-italic) style. Clearing a font does not clear its separate size or color setting.
+Existing explicitly selected fonts remain selected until cleared.
+
+**Title font size** and **Label font size** set fixed pixel sizes for the heading and
+all four unit labels. Leave either empty to retain its automatic responsive sizing.
+Clearing a custom size restores that default.
+
+**Number font size** sets a fixed pixel size for the numbers on every tile, including
+animated faces in both modes. Leave it empty to retain automatic responsive sizing
+and the smaller sizes used for longer day counts. Clearing a size restores that
+automatic sizing.
+
+Use **Tile background image** to choose or upload one image for all four number
+tiles. It is centered and cropped to cover each whole tile without stretching.
+Half mode aligns the two cropped halves of the same image; Full mode carries it
+with the falling tile. Clear the picker to restore the rustic wood texture. Tile
+images are independent of the banner image and remain visible in transparent mode.
+Neither flip mode displays hinge accents.
 
 The target is interpreted in **each visitor's local time zone**, so a 9 PM target
 ends at 9 PM wherever the visitor is. Visitors in different zones will reach zero
@@ -49,8 +72,7 @@ at zero with “The wait is over!” Past targets also display zero. Reduced-mot
 preferences disable flipping. Screen readers can inspect the timer without hearing
 an announcement every second; completion is announced separately.
 
-Old West uses sunset ochre, terracotta silhouettes, rustic walnut wood tiles, brass hinges
-in Half mode, and cream numerals. The title, flip numerals, and unit labels use the locally bundled IFC Insane Rodeo Bold
+Old West uses sunset ochre, terracotta silhouettes, rustic walnut wood tiles and cream numerals by default. The title, default flip numerals, and unit labels use the locally bundled IFC Insane Rodeo Bold
 font supplied from the project owner’s installed fonts (see
 `vibes/soul/sections/countdown/FONT-NOTICE.txt`). No external font request is needed. The four-unit row becomes a two-by-two grid in containers at or below 400px.
 The registration's style selector is ready for additional appearances.

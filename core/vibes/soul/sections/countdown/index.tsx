@@ -1,17 +1,26 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useState } from 'react';
 
 import styles from './countdown.module.css';
 import { getRemainingTime, parseLocalTarget } from './time';
+
+type CountdownFont = Pick<CSSProperties, 'fontFamily' | 'fontWeight' | 'fontStyle'>;
 
 export interface CountdownProps {
   className?: string;
   title?: string;
   titleColor?: string;
+  titleFont?: CountdownFont;
+  titleFontSize?: number;
   labelColor?: string;
+  labelFont?: CountdownFont;
+  labelFontSize?: number;
   numberColor?: string;
+  numberFont?: CountdownFont;
+  numberFontSize?: number;
+  tileBackgroundImage?: string;
   targetDate?: string;
   targetTime?: string;
   appearance?: 'old-west';
@@ -22,17 +31,31 @@ export interface CountdownProps {
 
 const units = ['days', 'hours', 'minutes', 'seconds'] as const;
 
+function getFontSize(size?: number): number | undefined {
+  return size != null && Number.isFinite(size) && size > 0 ? size : undefined;
+}
+
 function FlipCard({
   value,
   label,
   labelColor,
+  labelFont,
+  labelFontSize,
   numberColor,
+  numberFont,
+  numberFontSize,
+  tileBackgroundImage,
   flip,
 }: {
   value: string;
   label: string;
   labelColor?: string;
+  labelFont?: CountdownFont;
+  labelFontSize?: number;
   numberColor?: string;
+  numberFont?: CountdownFont;
+  numberFontSize?: number;
+  tileBackgroundImage?: string;
   flip: 'half' | 'full';
 }) {
   const [frame, setFrame] = useState({ current: value, previous: value });
@@ -41,13 +64,20 @@ function FlipCard({
   if (frame.current !== value) setFrame({ current: value, previous: frame.current });
 
   const animate = frame.previous !== '--' && frame.current !== '--' && frame.previous !== value;
+  const tileImage = tileBackgroundImage?.trim();
+  const cardStyle: CSSProperties & { '--countdown-tile-image'?: string } = {
+    ...numberFont,
+    color: numberColor,
+    fontSize: getFontSize(numberFontSize),
+    '--countdown-tile-image': tileImage ? `url(${JSON.stringify(tileImage)})` : undefined,
+  };
 
   return (
     <div className={styles.unit}>
       <div
         className={styles.card}
         data-digits={Math.max(value.length, frame.previous.length)}
-        style={{ color: numberColor }}
+        style={cardStyle}
       >
         {flip === 'full' ? (
           <>
@@ -95,12 +125,13 @@ function FlipCard({
                 </div>
               </div>
             )}
-            <i className={styles.hingeLeft} />
-            <i className={styles.hingeRight} />
           </>
         )}
       </div>
-      <span className={styles.label} style={{ color: labelColor }}>
+      <span
+        className={styles.label}
+        style={{ ...labelFont, color: labelColor, fontSize: getFontSize(labelFontSize) }}
+      >
         {label}
       </span>
     </div>
@@ -111,8 +142,15 @@ export function Countdown({
   className,
   title = 'The countdown is on',
   titleColor,
+  titleFont,
+  titleFontSize,
   labelColor,
+  labelFont,
+  labelFontSize,
   numberColor,
+  numberFont,
+  numberFontSize,
+  tileBackgroundImage,
   targetDate = '',
   targetTime = '00:00',
   appearance = 'old-west',
@@ -190,7 +228,11 @@ export function Countdown({
             <span />★<span />
           </div>
           {Boolean(title) && (
-            <h2 className={styles.title} id={headingId} style={{ color: titleColor }}>
+            <h2
+              className={styles.title}
+              id={headingId}
+              style={{ ...titleFont, color: titleColor, fontSize: getFontSize(titleFontSize) }}
+            >
               {title}
             </h2>
           )}
@@ -202,7 +244,12 @@ export function Countdown({
                   key={unit}
                   label={unit}
                   labelColor={labelColor}
+                  labelFont={labelFont}
+                  labelFontSize={labelFontSize}
                   numberColor={numberColor}
+                  numberFont={numberFont}
+                  numberFontSize={numberFontSize}
+                  tileBackgroundImage={tileBackgroundImage}
                   value={remaining ? String(remaining[unit]).padStart(2, '0') : '--'}
                 />
               ))}

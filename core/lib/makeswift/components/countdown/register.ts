@@ -1,4 +1,13 @@
-import { Checkbox, Color, Image, Select, Style, TextInput } from '@makeswift/runtime/controls';
+import {
+  Checkbox,
+  Color,
+  Font,
+  Image,
+  Number,
+  Select,
+  Style,
+  TextInput,
+} from '@makeswift/runtime/controls';
 
 import { Countdown } from '@/vibes/soul/sections/countdown';
 import { runtime } from '~/lib/makeswift/runtime';
@@ -11,11 +20,52 @@ runtime.registerComponent(Countdown, {
     className: Style({ properties: [Style.Margin, Style.Padding, Style.Width] }),
     title: TextInput({ label: 'Title', defaultValue: 'The countdown is on' }),
     titleColor: Color({ label: 'Title color', defaultValue: '#3c2015' }),
+    titleFont: Font({
+      label: 'Title font',
+      description: 'Clear to use the selected style’s default title font.',
+    }),
+    titleFontSize: Number({
+      label: 'Title font size',
+      description: 'Fixed size in pixels. Leave empty for automatic responsive sizing.',
+      min: 1,
+      step: 1,
+      suffix: 'px',
+    }),
     numberColor: Color({ label: 'Number color', defaultValue: '#ffe7a7' }),
+    numberFont: Font({
+      label: 'Number font',
+      description: 'Clear to use the selected style’s default number font.',
+    }),
+    numberFontSize: Number({
+      label: 'Number font size',
+      description: 'Fixed size in pixels. Leave empty for automatic responsive sizing.',
+      min: 1,
+      step: 1,
+      suffix: 'px',
+    }),
+    tileBackgroundImage: Image({
+      label: 'Tile background image',
+      description:
+        'Choose an image for all number tiles. Leave empty to use the rustic wood texture.',
+      format: Image.Format.URL,
+    }),
     labelColor: Color({
       label: 'Label color',
       description: 'Color of the Days, Hours, Minutes, and Seconds labels.',
       defaultValue: '#3c2015',
+    }),
+    labelFont: Font({
+      label: 'Label font',
+      description:
+        'Font for all four unit labels. Clear to use the selected style’s default label font.',
+    }),
+    labelFontSize: Number({
+      label: 'Label font size',
+      description:
+        'Size of all four unit labels in pixels. Leave empty for automatic responsive sizing.',
+      min: 1,
+      step: 1,
+      suffix: 'px',
     }),
     targetDate: TextInput({
       label: 'Target date',
