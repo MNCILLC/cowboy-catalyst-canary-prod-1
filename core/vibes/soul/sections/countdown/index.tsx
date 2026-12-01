@@ -9,16 +9,32 @@ import { getRemainingTime, parseLocalTarget } from './time';
 export interface CountdownProps {
   className?: string;
   title?: string;
+  titleColor?: string;
+  labelColor?: string;
+  numberColor?: string;
   targetDate?: string;
   targetTime?: string;
   appearance?: 'old-west';
   flip?: 'half' | 'full';
   transparentBackground?: boolean;
+  backgroundImage?: string;
 }
 
 const units = ['days', 'hours', 'minutes', 'seconds'] as const;
 
-function FlipCard({ value, label, flip }: { value: string; label: string; flip: 'half' | 'full' }) {
+function FlipCard({
+  value,
+  label,
+  labelColor,
+  numberColor,
+  flip,
+}: {
+  value: string;
+  label: string;
+  labelColor?: string;
+  numberColor?: string;
+  flip: 'half' | 'full';
+}) {
   const [frame, setFrame] = useState({ current: value, previous: value });
 
   // Updating this component during render keeps the two flap faces in sync with each tick.
@@ -28,7 +44,11 @@ function FlipCard({ value, label, flip }: { value: string; label: string; flip: 
 
   return (
     <div className={styles.unit}>
-      <div className={styles.card} data-digits={Math.max(value.length, frame.previous.length)}>
+      <div
+        className={styles.card}
+        data-digits={Math.max(value.length, frame.previous.length)}
+        style={{ color: numberColor }}
+      >
         {flip === 'full' ? (
           <>
             <div className={styles.fullFace}>{value}</div>
@@ -80,7 +100,9 @@ function FlipCard({ value, label, flip }: { value: string; label: string; flip: 
           </>
         )}
       </div>
-      <span className={styles.label}>{label}</span>
+      <span className={styles.label} style={{ color: labelColor }}>
+        {label}
+      </span>
     </div>
   );
 }
@@ -88,13 +110,18 @@ function FlipCard({ value, label, flip }: { value: string; label: string; flip: 
 export function Countdown({
   className,
   title = 'The countdown is on',
+  titleColor,
+  labelColor,
+  numberColor,
   targetDate = '',
   targetTime = '00:00',
   appearance = 'old-west',
   flip = 'half',
   transparentBackground = false,
+  backgroundImage = '',
 }: CountdownProps) {
   const headingId = useId();
+  const bannerImage = backgroundImage.trim();
   const [clock, setClock] = useState<{ target: number | null; now: number; input: string }>();
   const input = `${targetDate}/${targetTime}`;
 
@@ -144,14 +171,26 @@ export function Countdown({
       data-countdown-flip={flip}
       data-countdown-style={appearance}
     >
-      <div className={clsx(styles.scene, transparentBackground && styles.transparent)}>
+      <div
+        className={clsx(
+          styles.scene,
+          Boolean(bannerImage) && styles.imageBackground,
+          transparentBackground && styles.transparent,
+        )}
+        style={{
+          backgroundImage:
+            bannerImage && !transparentBackground
+              ? `url(${JSON.stringify(bannerImage)})`
+              : undefined,
+        }}
+      >
         <div aria-hidden="true" className={styles.landscape} />
         <div className={styles.content}>
           <div aria-hidden="true" className={styles.ornament}>
             <span />★<span />
           </div>
           {Boolean(title) && (
-            <h2 className={styles.title} id={headingId}>
+            <h2 className={styles.title} id={headingId} style={{ color: titleColor }}>
               {title}
             </h2>
           )}
@@ -162,6 +201,8 @@ export function Countdown({
                   flip={flip}
                   key={unit}
                   label={unit}
+                  labelColor={labelColor}
+                  numberColor={numberColor}
                   value={remaining ? String(remaining[unit]).padStart(2, '0') : '--'}
                 />
               ))}

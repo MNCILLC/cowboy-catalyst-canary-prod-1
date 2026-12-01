@@ -1,4 +1,4 @@
-import { Checkbox, Select, Style, TextInput } from '@makeswift/runtime/controls';
+import { Checkbox, Color, Image, Select, Style, TextInput } from '@makeswift/runtime/controls';
 
 import { Countdown } from '@/vibes/soul/sections/countdown';
 import { runtime } from '~/lib/makeswift/runtime';
@@ -10,6 +10,13 @@ runtime.registerComponent(Countdown, {
   props: {
     className: Style({ properties: [Style.Margin, Style.Padding, Style.Width] }),
     title: TextInput({ label: 'Title', defaultValue: 'The countdown is on' }),
+    titleColor: Color({ label: 'Title color', defaultValue: '#3c2015' }),
+    numberColor: Color({ label: 'Number color', defaultValue: '#ffe7a7' }),
+    labelColor: Color({
+      label: 'Label color',
+      description: 'Color of the Days, Hours, Minutes, and Seconds labels.',
+      defaultValue: '#3c2015',
+    }),
     targetDate: TextInput({
       label: 'Target date',
       description: 'YYYY-MM-DD, for example 2027-07-04. Uses each visitor’s local time zone.',
@@ -26,6 +33,12 @@ runtime.registerComponent(Countdown, {
         { value: 'full', label: 'Full' },
       ],
       defaultValue: 'half',
+    }),
+    backgroundImage: Image({
+      label: 'Background image',
+      description:
+        'Choose an image for the whole banner. Leave empty to use the original Old West background.',
+      format: Image.Format.URL,
     }),
     transparentBackground: Checkbox({
       label: 'Transparent background',

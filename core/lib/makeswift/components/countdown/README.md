@@ -5,12 +5,25 @@ Add **Sections / Countdown** in Makeswift. Set **Title**, **Target date** (`YYYY
 padding, and width use Makeswift's native responsive style controls. Clear the title
 to hide the heading. No target date is assumed.
 
+Use **Background image** to choose or upload an image for the entire banner. The
+image is centered and covers the banner without stretching; its edges may crop on
+narrow screens. Leaving the picker empty (the default), or clearing an image,
+restores the existing CSS sunset and landscape. Selecting an image replaces the
+sunset, landscape, and texture overlay; the frame and star remain.
+
 Enable **Transparent background** to show only the title, wooden number tiles, and
 unit labels over the surrounding page. The sunset, landscape, frame, and decorative
 star are hidden. The option defaults to off, preserving existing countdowns. Native
 margin, padding, and width controls still apply; both flip animations and the
 countdown’s clipping boundary continue to work. Setup and completion messages remain
-available when needed.
+available when needed. Transparency takes priority over a selected background image;
+turning it off shows the saved image again.
+
+Use **Title color** for the heading and **Label color** for all four unit labels
+(Days, Hours, Minutes, Seconds). Both default to the existing dark brown and work
+with either background setting. **Number color** controls all four number tiles,
+including their animated faces, and defaults to the existing cream. The wooden tiles
+have square corners in both Half and Full modes, including their animated faces.
 
 The target is interpreted in **each visitor's local time zone**, so a 9 PM target
 ends at 9 PM wherever the visitor is. Visitors in different zones will reach zero
