@@ -1,7 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { type CSSProperties, useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import styles from './countdown.module.css';
 import { getRemainingTime, parseLocalTarget } from './time';
@@ -29,12 +29,54 @@ export interface CountdownProps {
   flip?: 'half' | 'full';
   transparentBackground?: boolean;
   backgroundImage?: string;
+  bannerHeight?: number;
 }
 
 const units = ['days', 'hours', 'minutes', 'seconds'] as const;
 
 function getFontSize(size?: number): number | undefined {
   return size != null && Number.isFinite(size) && size > 0 ? size : undefined;
+}
+
+function useBannerFit(bannerHeight?: number) {
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const height =
+    bannerHeight != null && Number.isFinite(bannerHeight) && bannerHeight > 0
+      ? bannerHeight
+      : undefined;
+  const [fit, setFit] = useState({ scale: 1, offset: 0 });
+
+  useLayoutEffect(() => {
+    const scene = sceneRef.current;
+    const content = contentRef.current;
+
+    if (height === undefined || !scene || !content) return;
+
+    const updateFit = () => {
+      // Measure layout dimensions: transforms must not feed back into the next measurement.
+      const naturalHeight = content.offsetHeight;
+      const availableHeight = scene.clientHeight;
+      const scale = naturalHeight > 0 ? Math.min(1, availableHeight / naturalHeight) : 1;
+      const offset = Math.max(0, (availableHeight - naturalHeight * scale) / 2);
+
+      setFit((previous) =>
+        previous.scale === scale && previous.offset === offset ? previous : { scale, offset },
+      );
+    };
+
+    updateFit();
+
+    // Refit after width, text, font, or background settings change the natural layout.
+    const observer = new ResizeObserver(updateFit);
+
+    observer.observe(scene);
+    observer.observe(content);
+
+    return () => observer.disconnect();
+  }, [height]);
+
+  return { sceneRef, contentRef, height, fit };
 }
 
 function FlipCard({
@@ -112,8 +154,10 @@ function FlipCard({
                   if (!scene || !card) return;
 
                   // Keep the tile opaque until it exits the scene, including the first mobile row.
+                  const cardBounds = card.getBoundingClientRect();
+                  const scale = card.offsetWidth > 0 ? cardBounds.width / card.offsetWidth : 1;
                   const distance =
-                    scene.getBoundingClientRect().bottom - card.getBoundingClientRect().top + 8;
+                    (scene.getBoundingClientRect().bottom - cardBounds.top + 8) / (scale || 1);
 
                   tile.style.setProperty('--countdown-fall-distance', `${distance}px`);
                 }}
@@ -177,7 +221,9 @@ export function Countdown({
   flip = 'half',
   transparentBackground = false,
   backgroundImage = '',
+  bannerHeight,
 }: CountdownProps) {
+  const { sceneRef, contentRef, height, fit } = useBannerFit(bannerHeight);
   const headingId = useId();
   const paintFilterId = `${headingId}-paint`;
   const bannerImage = backgroundImage.trim();
@@ -272,7 +318,9 @@ export function Countdown({
           Boolean(bannerImage) && styles.imageBackground,
           transparentBackground && styles.transparent,
         )}
+        ref={sceneRef}
         style={{
+          height,
           backgroundImage:
             bannerImage && !transparentBackground
               ? `url(${JSON.stringify(bannerImage)})`
@@ -280,7 +328,13 @@ export function Countdown({
         }}
       >
         <div aria-hidden="true" className={styles.landscape} />
-        <div className={styles.content}>
+        <div
+          className={styles.content}
+          ref={contentRef}
+          style={
+            height === undefined ? undefined : { transform: `scale(${fit.scale})`, top: fit.offset }
+          }
+        >
           <div aria-hidden="true" className={styles.ornament}>
             <span />★<span />
           </div>

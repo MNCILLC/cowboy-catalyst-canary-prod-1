@@ -16,6 +16,7 @@
 }
 
 .scene {
+  box-sizing: border-box;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -92,6 +93,7 @@
 }
 
 .content {
+  transform-origin: top center;
   position: relative;
   padding: clamp(22px, 4.2cqi, 48px) clamp(20px, 5cqi, 64px) 14px;
 }

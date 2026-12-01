@@ -5,6 +5,13 @@ Add **Sections / Countdown** in Makeswift. Set **Title**, **Target date** (`YYYY
 padding, and width use Makeswift's native responsive style controls. Clear the title
 to hide the heading. No target date is assumed.
 
+Use **Banner height** to set a compact banner height in pixels. The title, square
+tiles, labels, and spacing shrink together to fit, including custom font sizes.
+Content stays centered and never stretches or enlarges beyond its natural size.
+The background fills the chosen height. Width changes and font loading automatically
+recalculate the fit. Leave the control empty or clear it to restore automatic height.
+Makeswift margin and padding still apply outside the banner.
+
 Use **Background image** to choose or upload an image for the entire banner. The
 image is centered and covers the banner without stretching; its edges may crop on
 narrow screens. Leaving the picker empty (the default), or clearing an image,

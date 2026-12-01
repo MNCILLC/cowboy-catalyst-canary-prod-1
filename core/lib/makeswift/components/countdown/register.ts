@@ -18,6 +18,14 @@ runtime.registerComponent(Countdown, {
   icon: 'text',
   props: {
     className: Style({ properties: [Style.Margin, Style.Padding, Style.Width] }),
+    bannerHeight: Number({
+      label: 'Banner height',
+      description:
+        'Height in pixels. Content scales down to fit. Leave empty for automatic sizing.',
+      min: 1,
+      step: 1,
+      suffix: 'px',
+    }),
     title: TextInput({ label: 'Title', defaultValue: 'The countdown is on' }),
     titleColor: Color({
       label: 'Title color',
