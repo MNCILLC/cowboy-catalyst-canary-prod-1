@@ -45,6 +45,11 @@ animated faces in both modes. Leave it empty to retain automatic responsive sizi
 and the smaller sizes used for longer day counts. Clearing a size restores that
 automatic sizing.
 
+**Number opacity** ranges from 0–100% and defaults to 100%. It affects only the
+number lettering, including animated faces and the Painted effect. Tile backgrounds,
+titles, and unit labels retain their opacity. At 0%, the visual numbers are hidden
+but the accessible countdown value remains available.
+
 **Effect** applies to the numbers only:
 
 - **None** (default) keeps the existing clean lettering.

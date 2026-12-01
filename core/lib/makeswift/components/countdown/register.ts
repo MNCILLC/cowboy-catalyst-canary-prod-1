@@ -38,6 +38,15 @@ runtime.registerComponent(Countdown, {
       label: 'Number color',
       description: 'Clear to use the selected style’s default number color.',
     }),
+    numberOpacity: Number({
+      label: 'Number opacity',
+      description: 'Opacity of the numbers only, including the Painted effect.',
+      defaultValue: 100,
+      min: 0,
+      max: 100,
+      step: 1,
+      suffix: '%',
+    }),
     numberFont: Font({
       label: 'Number font',
       description: 'Clear to use the selected style’s default number font.',

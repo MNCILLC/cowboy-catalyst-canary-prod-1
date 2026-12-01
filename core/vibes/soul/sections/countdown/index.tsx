@@ -18,6 +18,7 @@ export interface CountdownProps {
   labelFont?: CountdownFont;
   labelFontSize?: number;
   numberColor?: string;
+  numberOpacity?: number;
   numberFont?: CountdownFont;
   numberFontSize?: number;
   numberEffect?: 'none' | 'painted';
@@ -43,6 +44,7 @@ function FlipCard({
   labelFont,
   labelFontSize,
   numberColor,
+  numberOpacity = 100,
   numberFont,
   numberFontSize,
   numberEffect,
@@ -56,6 +58,7 @@ function FlipCard({
   labelFont?: CountdownFont;
   labelFontSize?: number;
   numberColor?: string;
+  numberOpacity?: number;
   numberFont?: CountdownFont;
   numberFontSize?: number;
   numberEffect?: 'none' | 'painted';
@@ -73,9 +76,13 @@ function FlipCard({
   const cardStyle: CSSProperties & {
     '--countdown-tile-image'?: string;
     '--countdown-paint-filter'?: string;
+    '--countdown-number-opacity'?: number;
   } = {
     ...numberFont,
     color: numberColor,
+    '--countdown-number-opacity': Number.isFinite(numberOpacity)
+      ? Math.min(100, Math.max(0, numberOpacity)) / 100
+      : 1,
     fontSize: getFontSize(numberFontSize),
     '--countdown-tile-image': tileImage ? `url(${JSON.stringify(tileImage)})` : undefined,
     '--countdown-paint-filter': numberEffect === 'painted' ? `url("#${paintFilterId}")` : undefined,
@@ -159,6 +166,7 @@ export function Countdown({
   labelFont,
   labelFontSize,
   numberColor,
+  numberOpacity = 100,
   numberFont,
   numberFontSize,
   numberEffect = 'none',
@@ -299,6 +307,7 @@ export function Countdown({
                   numberEffect={numberEffect}
                   numberFont={numberFont}
                   numberFontSize={numberFontSize}
+                  numberOpacity={numberOpacity}
                   paintFilterId={paintFilterId}
                   tileBackgroundImage={tileBackgroundImage}
                   value={remaining ? String(remaining[unit]).padStart(2, '0') : '--'}

@@ -232,6 +232,7 @@
 }
 
 .numeral {
+  opacity: var(--countdown-number-opacity, 1);
   position: absolute;
   inset-inline: 0;
   display: flex;
