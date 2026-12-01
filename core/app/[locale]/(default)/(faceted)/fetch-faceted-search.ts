@@ -11,6 +11,7 @@ import { ProductCardFragment } from '~/components/product-card/fragment';
 import { isCustomProductFilteringEnabled } from '~/lib/custom-product-filters';
 import { getMetafieldSelections } from '~/lib/product-metafield-filters';
 import { parseStockFilters } from '~/lib/stock-filters';
+import { warehousePreviewEnabled } from '~/lib/warehouse/config';
 
 const GetProductSearchResultsQuery = graphql(
   `
@@ -418,20 +419,30 @@ export const fetchFacetedSearch = cache(
     const { after, before, limit = 9, sort, filters } = PublicToPrivateParams.parse(params);
     const selections = isCustomProductFilteringEnabled ? getMetafieldSelections(params) : [];
 
-    const availableToShip = parseStockFilters(params.stock).includes('available_to_ship');
+    const stock = parseStockFilters(params.stock);
+    const availableToShip = stock.includes('available_to_ship');
+    const warehouseInStock = stock.includes('in_stock') && warehousePreviewEnabled();
 
-    if (selections.length > 0 || availableToShip) {
+    if (selections.length > 0 || availableToShip || warehouseInStock) {
+      // A product can be stocked at the selected location even when native search considers it out of stock.
+      const nativeFilters = warehouseInStock
+        ? { ...filters, hideOutOfStock: availableToShip }
+        : filters;
       const [search, products] = await Promise.all([
         // Native facets are still evaluated by BigCommerce. Never send our cursors upstream.
-        getProductSearchResults({ limit: 1, sort, filters }, currencyCode, customerAccessToken),
+        getProductSearchResults(
+          { limit: 1, sort, filters: nativeFilters },
+          currencyCode,
+          customerAccessToken,
+        ),
         getMetafieldFilteredProducts(
-          filters,
+          nativeFilters,
           sort,
           selections,
           { after, before, limit },
+          { availableToShip, warehouseInStock },
           currencyCode,
           customerAccessToken,
-          availableToShip,
         ),
       ]);
 

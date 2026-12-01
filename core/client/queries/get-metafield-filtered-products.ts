@@ -15,6 +15,7 @@ import {
   productFilterDefinitions,
 } from '~/lib/product-metafield-filters';
 import { isAvailableToShip } from '~/lib/stock-filters';
+import { getWarehouseAvailability } from '~/lib/warehouse/availability';
 
 const MatchProductsQuery = graphql(`
   query MatchMetafieldProducts(
@@ -138,19 +139,31 @@ export async function getMetafieldFilteredProducts(
   sort: SearchVariables['sort'],
   selections: ReturnType<typeof getMetafieldSelections>,
   pagination: { after?: string | null; before?: string | null; limit?: number | null },
+  { availableToShip, warehouseInStock }: { availableToShip: boolean; warehouseInStock: boolean },
   currencyCode?: CurrencyCode,
   customerAccessToken?: string,
-  availableToShip = false,
 ) {
   const [candidates, metafieldFilters] = await Promise.all([
     getCandidates(filters, sort, availableToShip, selections.length > 0, customerAccessToken),
     selections.length > 0 ? getMetafieldFilters() : [],
   ]);
-  const ids = candidates
+  let ids = candidates
     .filter((product) =>
       matchesMetafieldSelections(product.metafields, selections, metafieldFilters),
     )
     .map((product) => product.entityId);
+
+  if (warehouseInStock) {
+    const availabilityFor = await getWarehouseAvailability(ids);
+
+    ids = ids.filter((id) => {
+      const availability = availabilityFor(id);
+
+      // Variant cards require an option selection even when a variant is in stock.
+      return availability?.canPurchase || availability?.selectionRequired === 'options';
+    });
+  }
+
   const { ids: pageIds, ...page } = paginateMetafieldMatches(ids, pagination);
 
   if (!pageIds.length) return { ...page, items: [] };
