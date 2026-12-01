@@ -320,17 +320,11 @@
 }
 
 @keyframes fall-down {
-  0% {
+  from {
     transform: translateY(0);
-    opacity: 1;
   }
-  45% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(100%);
-    opacity: 0;
-    visibility: hidden;
+  to {
+    transform: translateY(var(--countdown-fall-distance, 100vh));
   }
 }
 

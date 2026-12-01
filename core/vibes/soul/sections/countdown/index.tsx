@@ -35,6 +35,19 @@ function FlipCard({ value, label, flip }: { value: string; label: string; flip: 
               <div
                 className={clsx(styles.fullFace, styles.fullFall)}
                 key={`${frame.previous}-${value}`}
+                onAnimationStart={(event) => {
+                  const tile = event.currentTarget;
+                  const scene = tile.closest(`.${styles.scene}`);
+                  const card = tile.parentElement;
+
+                  if (!scene || !card) return;
+
+                  // Keep the tile opaque until it exits the scene, including the first mobile row.
+                  const distance =
+                    scene.getBoundingClientRect().bottom - card.getBoundingClientRect().top + 8;
+
+                  tile.style.setProperty('--countdown-fall-distance', `${distance}px`);
+                }}
               >
                 {frame.previous}
               </div>

@@ -15,7 +15,8 @@ occurrence, following JavaScript's local Date behavior.
 
 - **Half** (default): the existing split-flap panels fold down across the middle.
 - **Full**: each number is displayed on one seamless tile. The previous tile drops
-  straight down without rotating and disappears to reveal the new value.
+  straight down without rotating or fading, revealing the new value. It remains
+  fully opaque until it falls past the countdown’s bottom edge and is clipped.
   There is no center seam or hinge. Only units whose values change animate.
 
 Existing countdowns default to Half. Changing Flip in the editor immediately switches
