@@ -241,6 +241,28 @@
   animation: unfold-down 280ms 280ms ease-out forwards;
 }
 
+.fullFace {
+  position: absolute;
+  inset: -1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 0.06em;
+  border: 1px solid #c18a48;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #513a29, #35251d 50%, #251a15);
+  box-shadow:
+    0 5px 0 #392317,
+    inset 0 1px 0 #ffe5a63d;
+  line-height: 1;
+  backface-visibility: hidden;
+}
+
+.fullFall {
+  z-index: 2;
+  animation: fall-down 640ms cubic-bezier(0.4, 0, 0.8, 0.6) forwards;
+}
+
 .hingeLeft,
 .hingeRight {
   position: absolute;
@@ -297,6 +319,21 @@
   }
 }
 
+@keyframes fall-down {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 @keyframes hide-old {
   to {
     visibility: hidden;
@@ -324,7 +361,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flaps {
+  .flaps,
+  .fullFall {
     display: none;
   }
 }

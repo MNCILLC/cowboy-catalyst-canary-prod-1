@@ -12,11 +12,12 @@ export interface CountdownProps {
   targetDate?: string;
   targetTime?: string;
   appearance?: 'old-west';
+  flip?: 'half' | 'full';
 }
 
 const units = ['days', 'hours', 'minutes', 'seconds'] as const;
 
-function FlipCard({ value, label }: { value: string; label: string }) {
+function FlipCard({ value, label, flip }: { value: string; label: string; flip: 'half' | 'full' }) {
   const [frame, setFrame] = useState({ current: value, previous: value });
 
   // Updating this component during render keeps the two flap faces in sync with each tick.
@@ -27,27 +28,43 @@ function FlipCard({ value, label }: { value: string; label: string }) {
   return (
     <div className={styles.unit}>
       <div className={styles.card} data-digits={Math.max(value.length, frame.previous.length)}>
-        <div className={clsx(styles.half, styles.top)}>
-          <span>{value}</span>
-        </div>
-        <div className={clsx(styles.half, styles.bottom)}>
-          <span>{value}</span>
-        </div>
-        {animate && (
-          <div className={styles.flaps} key={`${frame.previous}-${value}`}>
-            <div className={clsx(styles.half, styles.top, styles.flipTop)}>
-              <span>{frame.previous}</span>
-            </div>
-            <div className={clsx(styles.half, styles.bottom, styles.waitingBottom)}>
-              <span>{frame.previous}</span>
-            </div>
-            <div className={clsx(styles.half, styles.bottom, styles.flipBottom)}>
+        {flip === 'full' ? (
+          <>
+            <div className={styles.fullFace}>{value}</div>
+            {animate && (
+              <div
+                className={clsx(styles.fullFace, styles.fullFall)}
+                key={`${frame.previous}-${value}`}
+              >
+                {frame.previous}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className={clsx(styles.half, styles.top)}>
               <span>{value}</span>
             </div>
-          </div>
+            <div className={clsx(styles.half, styles.bottom)}>
+              <span>{value}</span>
+            </div>
+            {animate && (
+              <div className={styles.flaps} key={`${frame.previous}-${value}`}>
+                <div className={clsx(styles.half, styles.top, styles.flipTop)}>
+                  <span>{frame.previous}</span>
+                </div>
+                <div className={clsx(styles.half, styles.bottom, styles.waitingBottom)}>
+                  <span>{frame.previous}</span>
+                </div>
+                <div className={clsx(styles.half, styles.bottom, styles.flipBottom)}>
+                  <span>{value}</span>
+                </div>
+              </div>
+            )}
+            <i className={styles.hingeLeft} />
+            <i className={styles.hingeRight} />
+          </>
         )}
-        <i className={styles.hingeLeft} />
-        <i className={styles.hingeRight} />
       </div>
       <span className={styles.label}>{label}</span>
     </div>
@@ -60,6 +77,7 @@ export function Countdown({
   targetDate = '',
   targetTime = '00:00',
   appearance = 'old-west',
+  flip = 'half',
 }: CountdownProps) {
   const headingId = useId();
   const [clock, setClock] = useState<{ target: number | null; now: number; input: string }>();
@@ -108,6 +126,7 @@ export function Countdown({
       aria-label={title ? undefined : 'Countdown'}
       aria-labelledby={title ? headingId : undefined}
       className={clsx(styles.root, className)}
+      data-countdown-flip={flip}
       data-countdown-style={appearance}
     >
       <div className={styles.scene}>
@@ -122,9 +141,10 @@ export function Countdown({
             </h2>
           )}
           <div aria-label={accessibleTime} aria-live="off" role="timer">
-            <div aria-hidden="true" className={styles.clock} key={input}>
+            <div aria-hidden="true" className={styles.clock} key={`${input}/${flip}`}>
               {units.map((unit) => (
                 <FlipCard
+                  flip={flip}
                   key={unit}
                   label={unit}
                   value={remaining ? String(remaining[unit]).padStart(2, '0') : '--'}

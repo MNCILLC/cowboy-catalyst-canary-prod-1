@@ -19,6 +19,14 @@ runtime.registerComponent(Countdown, {
       description: '24-hour local time: HH:MM or HH:MM:SS, for example 21:00.',
       defaultValue: '00:00',
     }),
+    flip: Select({
+      label: 'Flip',
+      options: [
+        { value: 'half', label: 'Half' },
+        { value: 'full', label: 'Full' },
+      ],
+      defaultValue: 'half',
+    }),
     appearance: Select({
       label: 'Style',
       options: [{ value: 'old-west', label: 'Old West' }],
