@@ -466,7 +466,7 @@ export default async function Cart({ params }: Props) {
           loyalty={
             <LoyaltyCart currency={cart.currencyCode} subtotal={checkout?.subtotal?.value ?? 0} />
           }
-          minimumOrderSubtotal={getMinimumOrderSubtotal()}
+          minimumOrderSubtotal={await getMinimumOrderSubtotal(cart.entityId)}
           shipping={
             warehousePreview
               ? undefined

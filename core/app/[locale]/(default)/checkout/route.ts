@@ -226,7 +226,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ loca
 
     await prepareCheckoutFulfillment(cartId);
 
-    const minimumOrderSubtotal = getMinimumOrderSubtotal();
+    const minimumOrderSubtotal = await getMinimumOrderSubtotal(cartId);
     const { data: eligibilityData } = await client.fetch({
       document: CheckoutEligibilityQuery,
       variables: { cartId },

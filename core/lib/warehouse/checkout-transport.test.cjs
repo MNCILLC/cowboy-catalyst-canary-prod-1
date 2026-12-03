@@ -151,7 +151,7 @@ const dependencies = {
     getVisitorIdCookie: async () => '',
   },
   '~/lib/cart': { getCartId: async () => '11111111-1111-4111-8111-111111111111' },
-  '~/lib/cart/minimum-order': { getMinimumOrderSubtotal: () => 0 },
+  '~/lib/cart/minimum-order': { getMinimumOrderSubtotal: async () => 0 },
   '~/lib/checkout-authentication': { isCheckoutAuthenticationRequired: true },
   '~/lib/consent-manager/cookies/server': { getConsentCookie: async () => ({}) },
   '~/lib/freight-cart/server': {
@@ -551,4 +551,45 @@ test('only opted-in local and hosted shopper handoffs attach the initialization 
 
   await checkHosted('multi-location');
   await checkHosted('staging');
+});
+
+test('checkout awaits the selected cart minimum and blocks redirect below it', async (t) => {
+  t.mock.method(
+    dependencies['~/lib/cart/minimum-order'],
+    'getMinimumOrderSubtotal',
+    async (cartId) => {
+      assert.equal(cartId, '11111111-1111-4111-8111-111111111111');
+
+      return 100.01;
+    },
+  );
+
+  const fetch = t.mock.method(dependencies['~/client'].client, 'fetch');
+  const toast = t.mock.method(dependencies['~/lib/server-toast'].serverToast, 'error');
+  const response = await run();
+
+  assert.equal(response.headers.get('location'), '/cart');
+  assert.equal(toast.mock.calls[0].arguments[0], 'minimumOrderNotMet');
+  assert.equal(fetch.mock.calls.length, 1);
+  assert.match(fetch.mock.calls[0].arguments[0].document, /CheckoutEligibilityQuery/);
+});
+
+[0, 50, 100].forEach((minimum) => {
+  test(`checkout permits a subtotal of 100 with a minimum of ${minimum}`, async (t) => {
+    t.mock.method(
+      dependencies['~/lib/cart/minimum-order'],
+      'getMinimumOrderSubtotal',
+      async () => minimum,
+    );
+
+    const fetch = t.mock.method(dependencies['~/client'].client, 'fetch');
+
+    await run();
+
+    assert.ok(
+      fetch.mock.calls.some(({ arguments: [request] }) =>
+        request.document.includes('CheckoutRedirectMutation'),
+      ),
+    );
+  });
 });

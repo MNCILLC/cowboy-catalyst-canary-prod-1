@@ -19,6 +19,7 @@
     "prelint": "next typegen",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "typecheck": "tsc --noEmit",
+    "test:minimum-order": "node --test lib/cart/minimum-order.test.cjs lib/warehouse/checkout-transport.test.cjs",
     "test:wholesale-pricing": "node --test lib/wholesale-pricing-policy.test.mts",
     "test:loyalty-cart": "node --test lib/loyalty/cart-removal.test.mts",
     "test:auth-refresh": "node --test lib/force-refresh.test.mts",
