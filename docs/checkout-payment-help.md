@@ -11,7 +11,7 @@ Use BigCommerce **store** metafields with namespace `custom_checkout`:
 | `card_payment_help_enabled` | Only the exact string `true` enables the notice. Missing, `false`, blank, or any other value disables it. |
 | `card_payment_help_text` | Nonblank text overrides the message. Missing or whitespace-only text uses the fallback below. This does not enable the notice by itself. |
 
-Fallback: If you have trouble with a card payment, don't worry. You can still place an order and reserve your stock. Just select "Check" as your payment method and a sales rep will contact you to arrange payment.
+Fallback: If you have trouble with a card payment, don't worry. You can still place an order and reserve your stock. Just select 'Check' as your payment method and place your order. A sales rep will contact you to arrange payment.
 
 Text is rendered as plain text, never HTML. No metafields are created by this implementation. Create/update them through your store metafield management process when ready to enable the notice.
 

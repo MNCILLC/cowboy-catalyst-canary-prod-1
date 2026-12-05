@@ -3,7 +3,7 @@ import 'server-only';
 import { z } from 'zod';
 
 export const CARD_PAYMENT_HELP_FALLBACK =
-  'If you have trouble with a card payment, don\'t worry. You can still place an order and reserve your stock. Just select "Check" as your payment method and a sales rep will contact you to arrange payment.';
+  "If you have trouble with a card payment, don't worry. You can still place an order and reserve your stock. Just select 'Check' as your payment method and place your order. A sales rep will contact you to arrange payment.";
 
 const namespace = 'custom_checkout';
 const enabledKey = 'card_payment_help_enabled';
