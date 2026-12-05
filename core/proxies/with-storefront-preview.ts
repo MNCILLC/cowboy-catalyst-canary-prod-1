@@ -18,6 +18,20 @@ function privateResponse(response: NextResponse) {
   return response;
 }
 
+function isPublicCheckoutRequest(pathname: string, method: string) {
+  // The payment notice exposes only resolved public display settings.
+  if (['GET', 'OPTIONS'].includes(method) && /^\/api\/checkout\/payment-help\/?$/.test(pathname)) {
+    return true;
+  }
+
+  // Warehouse handlers validate their signed capabilities themselves.
+  return (
+    ['OPTIONS', 'POST'].includes(method) &&
+    (/^\/api\/warehouse\/(?:validate|freight)\/?$/.test(pathname) ||
+      (/^\/api\/warehouse\/initialize\/?$/.test(pathname) && automaticInitializationEnabled()))
+  );
+}
+
 export const withStorefrontPreview: ProxyFactory = (next) => {
   return async (request, event) => {
     const config = getPreviewConfig();
@@ -30,15 +44,9 @@ export const withStorefrontPreview: ProxyFactory = (next) => {
       return NextResponse.next();
     }
 
-    // Checkout deliberately omits storefront cookies. Only these capability-authenticated
-    // handlers may receive its preflight/POST requests; they enforce the allowed origin,
-    // signed cart credential, expiry, warehouse revision and inventory themselves.
-    // Popup authorization uses its storefront session. One-click verifies Current Customer.
-    if (
-      ['OPTIONS', 'POST'].includes(request.method) &&
-      (/^\/api\/warehouse\/(?:validate|freight)\/?$/.test(pathname) ||
-        (/^\/api\/warehouse\/initialize\/?$/.test(pathname) && automaticInitializationEnabled()))
-    ) {
+    // Checkout requests omit storefront cookies. Only the public display settings
+    // and capability-authenticated warehouse handlers bypass the preview gate.
+    if (isPublicCheckoutRequest(pathname, request.method)) {
       return privateResponse(NextResponse.next());
     }
 

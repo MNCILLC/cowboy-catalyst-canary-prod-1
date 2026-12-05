@@ -1,0 +1,52 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Checkout payment help",
+    "version": "1.0.0",
+    "description": "Public, read-only display settings for the server-configured BigCommerce store. No authentication or store selector. An upstream error resolves to enabled=false."
+  },
+  "paths": {
+    "/api/checkout/payment-help": {
+      "get": {
+        "operationId": "getPaymentHelp",
+        "responses": {
+          "200": {
+            "description": "Resolved settings. Cache-Control: no-store; Access-Control-Allow-Origin: *. Metafield enablement requires the exact string true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "storeHash",
+                    "enabled",
+                    "text"
+                  ],
+                  "properties": {
+                    "storeHash": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "options": {
+        "operationId": "paymentHelpPreflight",
+        "responses": {
+          "204": {
+            "description": "Public GET and OPTIONS allowed. No credentials."
+          }
+        }
+      }
+    }
+  }
+}

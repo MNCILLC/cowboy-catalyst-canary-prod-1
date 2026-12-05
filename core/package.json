@@ -26,6 +26,7 @@
     "test:pro-use": "node --test lib/pro-use/*.test.mts",
     "test:product-filters": "node --test lib/product-metafield-filters.test.mts lib/stock-filters.test.mts",
     "test:applied-filters": "node --test lib/applied-product-filters.test.mts",
+    "test:payment-help": "node --test lib/checkout/card-payment-help.test.cjs",
     "test:preview-access": "node --test lib/preview-access.test.mts",
     "prepare:pdf": "node ./scripts/prepare-pdf-assets.cjs",
     "test:digital-catalog": "node --test lib/digital-catalog.test.mts"
