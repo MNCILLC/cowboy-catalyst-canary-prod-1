@@ -124,6 +124,7 @@ export async function getWarehouseAvailability(productIds: number[]) {
       batch.context.cityState,
       variantId,
       process.env.ENABLE_IN_STOCK_MESSAGE === 'true',
+      !warehouse.allowShipping,
     );
   };
 }

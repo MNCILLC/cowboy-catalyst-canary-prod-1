@@ -438,7 +438,12 @@ location's configured backorder message (or "Available for backorder") in a neut
 badge instead of "IN STOCK". No other location or variant supplies that message.
 Available-to-sell still controls purchasability; the numeric stock label shows only
 ready-to-ship units when on-hand data is present. Older responses without on-hand
-data retain their existing display. Location backorder promises are not inferred
+data retain their existing display for shipping warehouses. Pickup Only warehouses
+(`allowShipping: false`) always show the known on-hand quantity minus safety stock,
+capped by available-to-sell, as "N available for pickup", regardless of
+`ENABLE_IN_STOCK_MESSAGE`. Missing on-hand data shows "Stock level unavailable"
+instead of presenting backorder capacity as a pickup quantity. Out-of-stock and
+backorder messages retain their existing behavior. Location backorder promises are not inferred
 from aggregate data. The displayed quantity is a stock snapshot,
 not a reservation or an amount remaining after the shopper's cart. Existing
 catalog restrictions, wholesale sign-in and server cart/submission checks remain.

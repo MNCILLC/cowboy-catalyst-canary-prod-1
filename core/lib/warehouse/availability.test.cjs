@@ -12,8 +12,18 @@ let fail;
 let malformed;
 let paginated;
 let inventoryOverride;
-const warehouse = { id: 'forney', label: 'Ship/Pickup from Forney, TX', locationId: 11 };
-const pickupWarehouse = { id: 'powell', label: 'Pickup from Powell, WY', locationId: 22 };
+const warehouse = {
+  id: 'forney',
+  label: 'Ship/Pickup from Forney, TX',
+  locationId: 11,
+  allowShipping: true,
+};
+const pickupWarehouse = {
+  id: 'powell',
+  label: 'Pickup from Powell, WY',
+  locationId: 22,
+  allowShipping: false,
+};
 
 function compile(name, dependencies) {
   const file = path.join(__dirname, name);
@@ -246,4 +256,84 @@ test('location inventory parser preserves backorder copy through the page and ca
     ];
     assert.deepEqual((await getWarehouseAvailability([1]))(1), policy.unknownAvailability());
   });
+});
+
+['true', 'false', undefined].forEach((flag) => {
+  test(`pickup-only shows on-hand quantities while shipping retains its messaging (flag ${flag ?? 'unset'})`, async (t) => {
+    const original = process.env.ENABLE_IN_STOCK_MESSAGE;
+
+    t.after(() => {
+      if (original === undefined) delete process.env.ENABLE_IN_STOCK_MESSAGE;
+      else process.env.ENABLE_IN_STOCK_MESSAGE = original;
+    });
+    if (flag === undefined) delete process.env.ENABLE_IN_STOCK_MESSAGE;
+    else process.env.ENABLE_IN_STOCK_MESSAGE = flag;
+    inventoryOverride = () => [
+      {
+        identity: { product_id: 1, variant_id: null },
+        available_to_sell: 50,
+        total_inventory_onhand: 15,
+        settings: { safety_stock: 3 },
+      },
+    ];
+    context = { warehouse: pickupWarehouse };
+
+    const pickup = (await getWarehouseAvailability([1]))(1);
+
+    assert.equal(pickup.message, '12 available for pickup · Powell, WY');
+    assert.equal(pickup.status, 'success');
+    assert.equal(pickup.canPurchase, true);
+    assert.equal(pickup.quantity, 50);
+    assert.equal(
+      policy.warehouseCardDisplay(pickup).stockDisplayData.stockLevelMessage,
+      pickup.message,
+    );
+    context = { warehouse };
+
+    const shipping = (await getWarehouseAvailability([1]))(1);
+
+    assert.equal(
+      shipping.message,
+      flag === 'true' ? 'IN STOCK · Forney, TX' : '12 available · Forney, TX',
+    );
+  });
+});
+
+test('pickup-only does not present unknown on-hand stock as a pickup quantity', async () => {
+  context = { warehouse: pickupWarehouse };
+  inventoryOverride = () => [
+    {
+      identity: { product_id: 1, variant_id: null },
+      available_to_sell: 50,
+    },
+  ];
+
+  const result = (await getWarehouseAvailability([1]))(1);
+
+  assert.equal(result.message, 'Stock level unavailable · Powell, WY');
+  assert.equal(result.status, undefined);
+  assert.equal(result.canPurchase, true);
+});
+
+test('pickup counts use the selected variant and never combine option quantities', async () => {
+  context = { warehouse: pickupWarehouse };
+  paginated = true;
+  inventoryOverride = () => [
+    {
+      identity: { product_id: 1, variant_id: 10 },
+      available_to_sell: 30,
+      total_inventory_onhand: 3,
+    },
+    {
+      identity: { product_id: 1, variant_id: 11 },
+      available_to_sell: 20,
+      total_inventory_onhand: 8,
+    },
+  ];
+
+  const result = await getWarehouseAvailability([1]);
+
+  assert.equal(result(1).message, 'Options available · Powell, WY. Choose options to check stock.');
+  assert.equal(result(1, 10).message, '3 available for pickup · Powell, WY');
+  assert.equal(result(1, 11).message, '8 available for pickup · Powell, WY');
 });

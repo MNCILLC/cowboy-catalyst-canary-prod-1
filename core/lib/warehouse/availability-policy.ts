@@ -35,6 +35,7 @@ function describeItemAvailability(
   available: number,
   locationSuffix: string,
   useInStockMessage: boolean,
+  pickupOnly: boolean,
 ): WarehouseAvailability {
   const onHand = item?.total_inventory_onhand;
   const safetyStock = item?.settings?.safety_stock ?? 0;
@@ -60,7 +61,19 @@ function describeItemAvailability(
   }
 
   const displayedQuantity = readyToShip == null ? available : Math.min(available, readyToShip);
-  const inStockMessage = useInStockMessage ? 'IN STOCK' : `${displayedQuantity} available`;
+
+  if (pickupOnly && readyToShip == null && available > 0) {
+    return {
+      message: `Stock level unavailable${locationSuffix}`,
+      canPurchase: true,
+      quantity: available,
+    };
+  }
+
+  const inStockMessage =
+    useInStockMessage && !pickupOnly
+      ? 'IN STOCK'
+      : `${displayedQuantity} available${pickupOnly ? ' for pickup' : ''}`;
 
   return {
     message: `${available > 0 ? inStockMessage : 'Out of stock'}${locationSuffix}`,
@@ -76,6 +89,7 @@ export function describeWarehouseAvailability(
   cityState: string | undefined,
   variantId?: number,
   useInStockMessage = false,
+  pickupOnly = false,
 ): WarehouseAvailability {
   if (!product) return unknownAvailability();
   if (product.type === 'digital')
@@ -126,7 +140,13 @@ export function describeWarehouseAvailability(
 
   if (available === undefined) return unknownAvailability();
 
-  return describeItemAvailability(matching[0], available, locationSuffix, useInStockMessage);
+  return describeItemAvailability(
+    matching[0],
+    available,
+    locationSuffix,
+    useInStockMessage,
+    pickupOnly,
+  );
 }
 
 export function warehouseCardDisplay(availability: WarehouseAvailability | undefined) {
