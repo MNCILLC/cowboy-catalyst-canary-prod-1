@@ -432,8 +432,14 @@ Before selection, shoppers see Choose a warehouse to see availability. Product
 stock and purchase controls do not fall back to aggregate inventory on failures.
 Untracked physical products are unavailable in this flow, matching the existing
 cart validation policy. Variant cards show Options available without combining
-quantities; product pages use the selected variant. Location backorder promises
-are not inferred from aggregate data. The displayed quantity is a stock snapshot,
+quantities; product pages use the selected variant. When available-to-sell is positive
+but on-hand inventory minus safety stock is zero, pages and cards show the selected
+location's configured backorder message (or "Available for backorder") in a neutral
+badge instead of "IN STOCK". No other location or variant supplies that message.
+Available-to-sell still controls purchasability; the numeric stock label shows only
+ready-to-ship units when on-hand data is present. Older responses without on-hand
+data retain their existing display. Location backorder promises are not inferred
+from aggregate data. The displayed quantity is a stock snapshot,
 not a reservation or an amount remaining after the shopper's cart. Existing
 catalog restrictions, wholesale sign-in and server cart/submission checks remain.
 

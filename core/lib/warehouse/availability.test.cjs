@@ -11,6 +11,7 @@ let requests;
 let fail;
 let malformed;
 let paginated;
+let inventoryOverride;
 const warehouse = { id: 'forney', label: 'Ship/Pickup from Forney, TX', locationId: 11 };
 const pickupWarehouse = { id: 'powell', label: 'Pickup from Powell, WY', locationId: 22 };
 
@@ -73,6 +74,7 @@ const { getWarehouseAvailability } = compile('availability.ts', {
             type: 'physical',
             inventory_tracking: paginated ? 'variant' : 'product',
           }));
+      if (inventoryOverride) return inventoryOverride(url);
       if (malformed)
         return [{ identity: { product_id: 1, variant_id: null }, available_to_sell: 'bad' }];
       if (paginated)
@@ -102,6 +104,7 @@ beforeEach(() => {
   fail = false;
   malformed = false;
   paginated = false;
+  inventoryOverride = undefined;
 });
 test('off mode does not read inventory and leaves existing UI untouched', async () => {
   enabled = false;
@@ -192,4 +195,55 @@ test('API failures, malformed stock and missing session authority never use aggr
   assert.deepEqual((await getWarehouseAvailability([1]))(1), policy.unknownAvailability());
   context = new Error('private cart details');
   assert.deepEqual((await getWarehouseAvailability([1]))(1), policy.unknownAvailability());
+});
+
+test('location inventory parser preserves backorder copy through the page and card display path', async () => {
+  inventoryOverride = (url) => [
+    {
+      identity: { product_id: 1, variant_id: null },
+      available_to_sell: 50,
+      total_inventory_onhand: 0,
+      settings: {
+        is_in_stock: true,
+        safety_stock: 0,
+        backorder_limit: 50,
+        backorder_message: {
+          id: 1,
+          name: 'Standard Backorder',
+          message: url.includes('/11/') ? 'Ships in 2–3 weeks' : 'Ships next month',
+        },
+      },
+    },
+  ];
+
+  const forney = (await getWarehouseAvailability([1]))(1);
+
+  assert.equal(forney.message, 'Ships in 2–3 weeks · Forney, TX');
+  assert.equal(forney.canPurchase, true);
+  assert.equal(
+    policy.warehouseCardDisplay(forney).stockDisplayData.stockLevelMessage,
+    forney.message,
+  );
+  context = { warehouse: pickupWarehouse };
+
+  const powell = (await getWarehouseAvailability([1]))(1);
+
+  assert.equal(powell.message, 'Ships next month · Powell, WY');
+});
+
+[
+  { total_inventory_onhand: 'bad' },
+  { total_inventory_onhand: 0, settings: { safety_stock: -1 } },
+  { total_inventory_onhand: 0, settings: { backorder_message: { message: 123 } } },
+].forEach((extra, index) => {
+  test(`invalid inventory display fields fail closed (case ${index + 1})`, async () => {
+    inventoryOverride = () => [
+      {
+        identity: { product_id: 1, variant_id: null },
+        available_to_sell: 50,
+        ...extra,
+      },
+    ];
+    assert.deepEqual((await getWarehouseAvailability([1]))(1), policy.unknownAvailability());
+  });
 });

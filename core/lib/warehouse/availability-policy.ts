@@ -17,13 +17,58 @@ export interface AvailabilityProduct {
 export interface AvailabilityItem {
   identity: { product_id: number; variant_id: number | null };
   available_to_sell: number;
-  settings?: { is_in_stock?: boolean };
+  total_inventory_onhand?: number | null;
+  settings?: {
+    is_in_stock?: boolean;
+    safety_stock?: number | null;
+    backorder_message?: { message?: string | null } | null;
+  };
 }
 
 export const unknownAvailability = (): WarehouseAvailability => ({
   message: 'Warehouse availability is temporarily unavailable. Please retry.',
   canPurchase: false,
 });
+
+function describeItemAvailability(
+  item: AvailabilityItem | undefined,
+  available: number,
+  locationSuffix: string,
+  useInStockMessage: boolean,
+): WarehouseAvailability {
+  const onHand = item?.total_inventory_onhand;
+  const safetyStock = item?.settings?.safety_stock ?? 0;
+
+  if (onHand != null && (!Number.isFinite(onHand) || !Number.isFinite(safetyStock))) {
+    return unknownAvailability();
+  }
+
+  // Available-to-sell includes backorder capacity. Only this location's on-hand
+  // inventory (less safety stock) can establish that the item is ready to ship.
+  const readyToShip = onHand == null ? undefined : Math.max(0, onHand - safetyStock);
+
+  if (available > 0 && readyToShip === 0) {
+    const backorderMessage = item?.settings?.backorder_message?.message?.trim();
+
+    return {
+      message: `${backorderMessage || 'Available for backorder'}${locationSuffix}`,
+      // Use the neutral badge instead of the green in-stock badge.
+      status: undefined,
+      canPurchase: true,
+      quantity: available,
+    };
+  }
+
+  const displayedQuantity = readyToShip == null ? available : Math.min(available, readyToShip);
+  const inStockMessage = useInStockMessage ? 'IN STOCK' : `${displayedQuantity} available`;
+
+  return {
+    message: `${available > 0 ? inStockMessage : 'Out of stock'}${locationSuffix}`,
+    status: available > 0 ? 'success' : 'error',
+    canPurchase: available > 0,
+    quantity: available,
+  };
+}
 
 export function describeWarehouseAvailability(
   product: AvailabilityProduct | undefined,
@@ -81,14 +126,7 @@ export function describeWarehouseAvailability(
 
   if (available === undefined) return unknownAvailability();
 
-  const inStockMessage = useInStockMessage ? 'IN STOCK' : `${available} available`;
-
-  return {
-    message: `${available > 0 ? inStockMessage : 'Out of stock'}${locationSuffix}`,
-    status: available > 0 ? 'success' : 'error',
-    canPurchase: available > 0,
-    quantity: available,
-  };
+  return describeItemAvailability(matching[0], available, locationSuffix, useInStockMessage);
 }
 
 export function warehouseCardDisplay(availability: WarehouseAvailability | undefined) {

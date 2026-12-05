@@ -45,7 +45,14 @@ const itemsSchema = z.array(
   z.object({
     identity: z.object({ product_id: z.number().int(), variant_id: z.number().int().nullable() }),
     available_to_sell: z.number().finite(),
-    settings: z.object({ is_in_stock: z.boolean().optional() }).optional(),
+    total_inventory_onhand: z.number().finite().nullish(),
+    settings: z
+      .object({
+        is_in_stock: z.boolean().optional(),
+        safety_stock: z.number().finite().nonnegative().nullish(),
+        backorder_message: z.object({ message: z.string().nullish() }).nullish(),
+      })
+      .optional(),
   }),
 );
 
