@@ -1,6 +1,9 @@
 export type StockFilter = 'in_stock' | 'available_to_ship';
 
 export function parseStockFilters(value: unknown): StockFilter[] {
+  // An explicit empty value keeps the filter off when a shopper clears it.
+  if (value == null) return ['in_stock'];
+
   const values = (Array.isArray(value) ? value : [value])
     .filter((item): item is string => typeof item === 'string')
     .flatMap((item) => item.split(','))

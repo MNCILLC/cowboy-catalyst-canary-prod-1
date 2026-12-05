@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  clearAppliedFilters,
   getAppliedFilters,
   removeAppliedFilter,
 } from '../vibes/soul/sections/products-list-section/applied-filters-state.ts';
@@ -23,7 +24,10 @@ test('stock URLs support either option, both options, repeated and comma-separat
     'in_stock',
     'available_to_ship',
   ]);
-  for (const value of [null, undefined, '', 'unknown', ['unknown', 1]]) {
+  for (const value of [null, undefined]) {
+    assert.deepEqual(parseStockFilters(value), ['in_stock']);
+  }
+  for (const value of ['', [], 'unknown', ['unknown', 1]]) {
     assert.deepEqual(parseStockFilters(value), []);
   }
 });
@@ -99,4 +103,8 @@ test('Available to Ship has a removable applied filter and removal resets pagina
     before: null,
     after: null,
   });
+  const cleared = removeAppliedFilter(chips[0], { stock: ['in_stock'] });
+  assert.deepEqual(cleared, { stock: [], before: null, after: null });
+  assert.deepEqual(parseStockFilters(cleared.stock), []);
+  assert.deepEqual(clearAppliedFilters(filters), { stock: [], before: null, after: null });
 });

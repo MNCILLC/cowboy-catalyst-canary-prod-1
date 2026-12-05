@@ -97,13 +97,16 @@ export function removeAppliedFilter(
 
   const remaining = selectedValues(params[chip.paramName]).filter((value) => value !== chip.value);
 
-  return { ...resetPagination, [chip.paramName]: remaining.length ? remaining : null };
+  return {
+    ...resetPagination,
+    [chip.paramName]: remaining.length || chip.paramName === 'stock' ? remaining : null,
+  };
 }
 
 export function clearAppliedFilters(
   filters: Filter[],
   cursorParams: string[] = ['before', 'after'],
-): Record<string, null> {
+): Record<string, string[] | null> {
   const filterParams = filters.flatMap((filter) => {
     if (filter.type === 'link-group') return [];
     if (filter.type === 'range') return [filter.minParamName, filter.maxParamName];
@@ -111,5 +114,8 @@ export function clearAppliedFilters(
     return [filter.paramName];
   });
 
-  return Object.fromEntries([...filterParams, ...cursorParams].map((name) => [name, null]));
+  // Keep stock explicitly empty so clearing filters does not restore its default.
+  return Object.fromEntries(
+    [...filterParams, ...cursorParams].map((name) => [name, name === 'stock' ? [] : null]),
+  );
 }

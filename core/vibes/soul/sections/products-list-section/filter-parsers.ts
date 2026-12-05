@@ -19,7 +19,10 @@ export function getFilterParsers(filters: Filter[]): Record<string, ParserBuilde
         case 'toggle-group':
           return {
             ...acc,
-            [filter.paramName]: parseAsArrayOf(parseAsString),
+            [filter.paramName]:
+              filter.paramName === 'stock'
+                ? parseAsArrayOf(parseAsString).withDefault(['in_stock'])
+                : parseAsArrayOf(parseAsString),
           };
 
         case 'rating':

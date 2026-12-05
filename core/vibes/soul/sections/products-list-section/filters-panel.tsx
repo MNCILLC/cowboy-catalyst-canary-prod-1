@@ -19,6 +19,7 @@ import { ProductFiringAngleIcon } from '@/vibes/soul/primitives/product-firing-a
 import { Rating } from '@/vibes/soul/primitives/rating';
 import { Link } from '~/components/link';
 
+import { clearAppliedFilters } from './applied-filters-state';
 import {
   getFilterExpansionSnapshot,
   getServerFilterExpansionSnapshot,
@@ -292,7 +293,9 @@ export function FiltersPanelInner({
                           [startCursorParamName]: null,
                           [endCursorParamName]: null,
                           [filter.paramName]:
-                            toggleGroupValues.length === 0 ? null : toggleGroupValues,
+                            toggleGroupValues.length === 0 && filter.paramName !== 'stock'
+                              ? null
+                              : toggleGroupValues,
                         };
 
                         setOptimisticParams(nextParams);
@@ -389,11 +392,10 @@ export function FiltersPanelInner({
       <Button
         onClick={() => {
           startTransition(async () => {
-            const nextParams = {
-              ...Object.fromEntries(Object.entries(optimisticParams).map(([key]) => [key, null])),
-              [startCursorParamName]: null,
-              [endCursorParamName]: null,
-            };
+            const nextParams = clearAppliedFilters(filters, [
+              startCursorParamName,
+              endCursorParamName,
+            ]);
 
             setOptimisticParams(nextParams);
             await setParams(nextParams);
