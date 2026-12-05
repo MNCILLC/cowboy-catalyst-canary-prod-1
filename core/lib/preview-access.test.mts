@@ -353,3 +353,20 @@ test('only an opted-in handoff exchange can reach initialization without a previ
   }
   assert.equal((await harness(enabled).proxy(request(path), {})).status, 401);
 });
+
+
+test('only payment-help GET and OPTIONS bypass preview access', async () => {
+  const h = harness();
+  for (const path of ['/api/checkout/payment-help', '/api/checkout/payment-help/']) {
+    for (const method of ['GET', 'OPTIONS']) {
+      const response = await h.proxy(request(path, undefined, method), {});
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('x-middleware-next'), '1');
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    }
+    assert.equal((await h.proxy(request(path, undefined, 'POST'), {})).status, 401);
+  }
+  for (const path of ['/api/checkout/payment-help/extra', '/api/checkout/payment-help-evil', '/api/checkout/other']) {
+    assert.equal((await h.proxy(request(path), {})).status, 401);
+  }
+});
