@@ -38,13 +38,20 @@ runtime.registerComponent(Countdown, {
       step: 1,
       suffix: 'px',
     }),
-    bannerHeight: Number({
+    bannerHeight: TextInput({
       label: 'Banner height',
       description:
-        'Height in pixels. Content scales down to fit. Leave empty for automatic sizing.',
-      min: 1,
-      step: 1,
-      suffix: 'px',
+        'Height in pixels, such as 300. Leave empty to use Aspect Ratio or automatic sizing.',
+      defaultValue: '',
+    }),
+    minHeight: TextInput({
+      label: 'Min Height',
+      description: 'Minimum banner height, such as 300px or 40vh. Leave empty for no minimum.',
+    }),
+    aspectRatio: TextInput({
+      label: 'Aspect Ratio',
+      description:
+        'Banner width-to-height ratio, such as 16 / 9 or 3 / 1. Clear Banner height to size by ratio.',
     }),
     title: TextInput({ label: 'Title', defaultValue: 'The countdown is on' }),
     titleColor: Color({
@@ -147,7 +154,7 @@ runtime.registerComponent(Countdown, {
     backgroundImage: Image({
       label: 'Background image',
       description:
-        'Choose an image for the whole banner. Leave empty to use the original Old West background.',
+        'Fits the entire image without cropping. Different aspect ratios leave empty space. Clear to use the Old West background.',
       format: Image.Format.URL,
     }),
     showSeconds: Checkbox({

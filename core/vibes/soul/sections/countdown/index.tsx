@@ -31,7 +31,9 @@ export interface CountdownProps {
   flip?: 'half' | 'full';
   transparentBackground?: boolean;
   backgroundImage?: string;
-  bannerHeight?: number;
+  bannerHeight?: string | number;
+  minHeight?: string;
+  aspectRatio?: string;
   bannerCornerRadius?: number;
   bannerBorderColor?: string;
   bannerBorderThickness?: number;
@@ -47,20 +49,25 @@ function getNonNegativeSize(size: number, fallback = 0): number {
   return Number.isFinite(size) ? Math.max(0, size) : fallback;
 }
 
-function useBannerFit(bannerHeight?: number) {
+function useBannerFit(
+  bannerHeight?: string | number,
+  configuredMinHeight?: string,
+  configuredAspectRatio?: string,
+) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const height =
-    bannerHeight != null && Number.isFinite(bannerHeight) && bannerHeight > 0
-      ? bannerHeight
-      : undefined;
+  const parsedHeight = Number(bannerHeight);
+  const height = Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : undefined;
+  const minHeight = configuredMinHeight?.trim() || undefined;
+  const aspectRatio = configuredAspectRatio?.trim() || undefined;
+  const hasSizing = height !== undefined || minHeight !== undefined || aspectRatio !== undefined;
   const [fit, setFit] = useState({ scale: 1, offset: 0 });
 
   useLayoutEffect(() => {
     const scene = sceneRef.current;
     const content = contentRef.current;
 
-    if (height === undefined || !scene || !content) return;
+    if (!hasSizing || !scene || !content) return;
 
     const updateFit = () => {
       // Measure layout dimensions: transforms must not feed back into the next measurement.
@@ -89,9 +96,14 @@ function useBannerFit(bannerHeight?: number) {
     observer.observe(content);
 
     return () => observer.disconnect();
-  }, [height]);
+  }, [hasSizing, height, minHeight, aspectRatio]);
 
-  return { sceneRef, contentRef, height, fit };
+  return {
+    sceneRef,
+    contentRef,
+    sizeStyle: { height, minHeight, aspectRatio },
+    contentStyle: hasSizing ? { transform: `scale(${fit.scale})`, top: fit.offset } : undefined,
+  };
 }
 
 function FlipCard({
@@ -239,11 +251,17 @@ export function Countdown({
   transparentBackground = false,
   backgroundImage = '',
   bannerHeight,
+  minHeight,
+  aspectRatio,
   bannerCornerRadius = 0,
   bannerBorderColor,
   bannerBorderThickness = 1,
 }: CountdownProps) {
-  const { sceneRef, contentRef, height, fit } = useBannerFit(bannerHeight);
+  const { sceneRef, contentRef, sizeStyle, contentStyle } = useBannerFit(
+    bannerHeight,
+    minHeight,
+    aspectRatio,
+  );
   const headingId = useId();
   const paintFilterId = `${headingId}-paint`;
   const bannerImage = backgroundImage.trim();
@@ -254,7 +272,7 @@ export function Countdown({
     '--countdown-banner-radius': `${getNonNegativeSize(bannerCornerRadius)}px`,
     '--countdown-banner-border-color': bannerBorderColor,
     borderWidth: getNonNegativeSize(bannerBorderThickness, 1),
-    height,
+    ...sizeStyle,
     backgroundImage:
       bannerImage && !transparentBackground ? `url(${JSON.stringify(bannerImage)})` : undefined,
   };
@@ -353,13 +371,7 @@ export function Countdown({
         </svg>
       )}
       <div aria-hidden="true" className={styles.landscape} />
-      <div
-        className={styles.content}
-        ref={contentRef}
-        style={
-          height === undefined ? undefined : { transform: `scale(${fit.scale})`, top: fit.offset }
-        }
-      >
+      <div className={styles.content} ref={contentRef} style={contentStyle}>
         {Boolean(title) && (
           <h2
             className={styles.title}
@@ -372,7 +384,7 @@ export function Countdown({
         <div aria-label={accessibleTime} aria-live="off" role="timer">
           <div
             aria-hidden="true"
-            className={clsx(styles.clock, { [styles.clockWithoutSeconds]: !showSeconds })}
+            className={clsx(styles.clock, !showSeconds && styles.clockWithoutSeconds)}
             key={`${input}/${flip}`}
             style={{ gap: tileSpacing == null ? undefined : getNonNegativeSize(tileSpacing) }}
           >

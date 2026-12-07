@@ -21,7 +21,9 @@ Use **Banner corner radius** to round the banner corners in pixels. It defaults
 to **0** (square corners). The background, frame, and clipping boundary follow the
 chosen radius; number tiles remain square. Clearing the control restores 0.
 
-Use **Banner height** to set a compact banner height in pixels. The title, square
+Use **Banner height** to set a compact banner height in pixels (enter `300`, for example).
+This text field accepts an empty value; delete its contents to remove the fixed height.
+Previously saved numeric heights still work. The title, square
 tiles, labels, and spacing shrink together to fit, including custom font sizes.
 Content stays centered and never stretches or enlarges beyond its natural size.
 The background fills the chosen height. Width changes and font loading automatically
@@ -30,9 +32,19 @@ Makeswift padding remains inside the banner and is reserved before scaling the
 content to fit. Margin remains outside the banner. Very large padding can exceed
 a fixed banner height; reduce the padding or increase the height in that case.
 
+**Min Height** and **Aspect Ratio** accept CSS values like the MNCI slideshow.
+Use a minimum height such as `300px`, `20rem`, or `40vh`, and an aspect ratio such
+as `16 / 9` or `3 / 1`. Both default to empty. Clear **Banner height** to let the
+banner height follow its width and aspect ratio. A minimum height can make the
+banner taller than the ratio or fixed height would otherwise allow. Content scales
+down and stays centered within the resulting banner. With only a minimum height,
+the banner can still grow to fit its content. Clearing all three controls restores
+automatic content sizing.
+
 Use **Background image** to choose or upload an image for the entire banner. The
-image is centered and covers the banner without stretching; its edges may crop on
-narrow screens. Leaving the picker empty (the default), or clearing an image,
+image is centered and fits entirely inside the banner without stretching or cropping.
+Different image and banner aspect ratios leave empty space around the image.
+Leaving the picker empty (the default), or clearing an image,
 restores the existing CSS sunset and landscape. Selecting an image replaces the
 sunset, landscape, and texture overlay; the outer border remains. The decorative
 star and horizontal accents above the title have been removed.
