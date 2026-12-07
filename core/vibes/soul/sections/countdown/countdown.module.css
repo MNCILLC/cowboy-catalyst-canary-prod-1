@@ -138,6 +138,11 @@
   margin-inline: auto;
 }
 
+.clock.clockWithoutSeconds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 690px;
+}
+
 .unit {
   min-width: 0;
   text-align: center;

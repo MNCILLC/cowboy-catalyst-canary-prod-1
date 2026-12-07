@@ -112,17 +112,17 @@ runtime.registerComponent(Countdown, {
     labelColor: Color({
       label: 'Label color',
       description:
-        'Color of all four unit labels. Clear to use the selected style’s default label color.',
+        'Color of all visible unit labels. Clear to use the selected style’s default label color.',
     }),
     labelFont: Font({
       label: 'Label font',
       description:
-        'Font for all four unit labels. Clear to use the selected style’s default label font.',
+        'Font for all visible unit labels. Clear to use the selected style’s default label font.',
     }),
     labelFontSize: Number({
       label: 'Label font size',
       description:
-        'Size of all four unit labels in pixels. Leave empty for automatic responsive sizing.',
+        'Size of all visible unit labels in pixels. Leave empty for automatic responsive sizing.',
       min: 1,
       step: 1,
       suffix: 'px',
@@ -149,6 +149,12 @@ runtime.registerComponent(Countdown, {
       description:
         'Choose an image for the whole banner. Leave empty to use the original Old West background.',
       format: Image.Format.URL,
+    }),
+    showSeconds: Checkbox({
+      label: 'Show seconds',
+      description:
+        'Show the seconds tile and label. Turn off to show only days, hours, and minutes.',
+      defaultValue: true,
     }),
     transparentBackground: Checkbox({
       label: 'Transparent background',

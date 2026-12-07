@@ -7,6 +7,11 @@ space inside the banner background and border; margin sets space outside it.
 Setting padding to 0 removes that inset. Clear the title
 to hide the heading. No target date is assumed.
 
+**Show seconds** defaults to on. Turn it off to hide the seconds tile and label,
+leaving days, hours, and minutes in a centered three-column row, including on mobile.
+The accessible timer description follows the visible units. The deadline and
+completion timing stay the same.
+
 Use **Banner border color** and **Banner border thickness** to customize the single
 outer border. Thickness defaults to **1px**; set it to **0** to remove the border.
 Clear the color to restore the Old West default brown (`#81502d`). The decorative
@@ -39,9 +44,9 @@ countdown’s clipping boundary continue to work. Setup and completion messages 
 available when needed. Transparency takes priority over a selected background image;
 turning it off shows the saved image again.
 
-Use **Title color** for the heading and **Label color** for all four unit labels
-(Days, Hours, Minutes, Seconds). Both default to the existing dark brown and work
-with either background setting. **Number color** controls all four number tiles,
+Use **Title color** for the heading and **Label color** for all visible unit labels
+(Days, Hours, Minutes, and optionally Seconds). Both default to the existing dark brown and work
+with either background setting. **Number color** controls all visible number tiles,
 including their animated faces, and defaults to the existing cream. Each color picker
 can be cleared independently to use the selected style’s default: dark brown
 (`#3c2015`) for the Old West title and labels, and cream (`#ffe7a7`) for its numbers.

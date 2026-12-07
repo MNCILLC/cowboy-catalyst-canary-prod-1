@@ -26,6 +26,7 @@ export interface CountdownProps {
   tileSpacing?: number;
   targetDate?: string;
   targetTime?: string;
+  showSeconds?: boolean;
   appearance?: 'old-west';
   flip?: 'half' | 'full';
   transparentBackground?: boolean;
@@ -232,6 +233,7 @@ export function Countdown({
   tileSpacing,
   targetDate = '',
   targetTime = '00:00',
+  showSeconds = true,
   appearance = 'old-west',
   flip = 'half',
   transparentBackground = false,
@@ -285,8 +287,9 @@ export function Countdown({
   const target = ready ? clock.target : null;
   const remaining = ready && target !== null ? getRemainingTime(target, clock.now) : null;
   const expired = ready && target !== null && clock.now >= target;
+  const visibleUnits = units.filter((unit) => showSeconds || unit !== 'seconds');
   const accessibleTime = remaining
-    ? units.map((unit) => `${remaining[unit]} ${unit}`).join(', ')
+    ? visibleUnits.map((unit) => `${remaining[unit]} ${unit}`).join(', ')
     : 'Countdown not configured';
 
   let status = '\u00a0';
@@ -369,11 +372,11 @@ export function Countdown({
         <div aria-label={accessibleTime} aria-live="off" role="timer">
           <div
             aria-hidden="true"
-            className={styles.clock}
+            className={clsx(styles.clock, { [styles.clockWithoutSeconds]: !showSeconds })}
             key={`${input}/${flip}`}
             style={{ gap: tileSpacing == null ? undefined : getNonNegativeSize(tileSpacing) }}
           >
-            {units.map((unit) => (
+            {visibleUnits.map((unit) => (
               <FlipCard
                 flip={flip}
                 key={unit}
