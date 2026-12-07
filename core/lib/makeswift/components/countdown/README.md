@@ -135,7 +135,13 @@ an announcement every second; completion is announced separately.
 
 Old West uses sunset ochre, terracotta silhouettes, rustic walnut wood tiles and cream numerals by default. The title, default flip numerals, and unit labels use the locally bundled IFC Insane Rodeo Bold
 font supplied from the project owner’s installed fonts (see
-`vibes/soul/sections/countdown/FONT-NOTICE.txt`). No external font request is needed. The four-unit row becomes a two-by-two grid in containers at or below 400px.
+`vibes/soul/sections/countdown/FONT-NOTICE.txt`). No external font request is needed.
+Tiles stay in a single row at every width, with four columns when seconds are shown
+and three when hidden. The four-tile row uses 75% of the banner's content width;
+the three-tile row uses 56.25%. Both stay centered, leaving more background visible
+around the tiles. There is no fixed maximum row width.
+Tile widths, default numeral sizes, automatic gaps, and label spacing shrink with
+the available width, including on desktop, instead of switching to two rows on mobile.
 The registration's style selector is ready for additional appearances.
 
 Verify with `TZ=America/Chicago node --test lib/countdown.test.mts` from `core/`,

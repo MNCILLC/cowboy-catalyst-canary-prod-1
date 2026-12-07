@@ -133,14 +133,14 @@
 .clock {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(10px, 2.2cqi, 26px);
-  max-width: 920px;
+  gap: clamp(4px, 2.8%, 26px);
+  width: 75%;
   margin-inline: auto;
 }
 
 .clock.clockWithoutSeconds {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 690px;
+  width: 56.25%;
 }
 
 .unit {
@@ -313,9 +313,9 @@
 
 .label {
   display: block;
-  margin-top: 18px;
+  margin-top: clamp(6px, 8cqi, 18px);
   font-family: 'Cowboy Countdown IFC Insane Rodeo', Georgia, serif;
-  font-size: clamp(10px, 11cqi, 18px);
+  font-size: clamp(8px, 11cqi, 18px);
   font-weight: 700;
   font-style: normal;
   letter-spacing: 0.14em;
@@ -361,19 +361,6 @@
 @keyframes hide-old {
   to {
     visibility: hidden;
-  }
-}
-
-@container countdown-layout (max-width: 400px) {
-  .clock {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 16px;
-  }
-  .card {
-    font-size: 52cqi;
-  }
-  .label {
-    margin-top: 12px;
   }
 }
 
