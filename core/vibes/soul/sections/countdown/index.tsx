@@ -23,6 +23,8 @@ export interface CountdownProps {
   numberFontSize?: number;
   numberEffect?: 'none' | 'painted';
   tileBackgroundImage?: string;
+  tileSize?: number;
+  centerTilesVertically?: boolean;
   tileSpacing?: number;
   targetDate?: string;
   targetTime?: string;
@@ -49,38 +51,75 @@ function getNonNegativeSize(size: number, fallback = 0): number {
   return Number.isFinite(size) ? Math.max(0, size) : fallback;
 }
 
+function getTileCenter(tile: HTMLElement, content: HTMLElement): number {
+  let center = tile.offsetHeight / 2;
+  let element: HTMLElement | null = tile;
+
+  // Use layout coordinates so the previous fit transform cannot affect the measurement.
+  while (element && element !== content) {
+    center += element.offsetTop;
+
+    const parent: Element | null = element.offsetParent;
+
+    element = parent instanceof HTMLElement ? parent : null;
+  }
+
+  return center;
+}
+
+function measureBannerFit(scene: HTMLElement, content: HTMLElement, centeredTile?: HTMLElement) {
+  const naturalHeight = content.offsetHeight;
+  const sceneStyle = getComputedStyle(scene);
+  const paddingTop = parseFloat(sceneStyle.paddingTop);
+  const paddingBottom = parseFloat(sceneStyle.paddingBottom);
+
+  if (centeredTile) {
+    const tileCenter = getTileCenter(centeredTile, content);
+    const upperSpace = Math.max(0, scene.clientHeight / 2 - paddingTop);
+    const lowerSpace = Math.max(0, scene.clientHeight / 2 - paddingBottom);
+    const centeredScale = Math.min(
+      1,
+      upperSpace / Math.max(1, tileCenter),
+      lowerSpace / Math.max(1, naturalHeight - tileCenter),
+    );
+
+    return { scale: centeredScale, offset: upperSpace - tileCenter * centeredScale };
+  }
+
+  const availableHeight = Math.max(0, scene.clientHeight - paddingTop - paddingBottom);
+  const scale = naturalHeight > 0 ? Math.min(1, availableHeight / naturalHeight) : 1;
+
+  return { scale, offset: Math.max(0, (availableHeight - naturalHeight * scale) / 2) };
+}
+
 function useBannerFit(
   bannerHeight?: string | number,
   configuredMinHeight?: string,
   configuredAspectRatio?: string,
+  centerTilesVertically = false,
 ) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const tileRowRef = useRef<HTMLDivElement>(null);
   const parsedHeight = Number(bannerHeight);
   const height = Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : undefined;
   const minHeight = configuredMinHeight?.trim() || undefined;
   const aspectRatio = configuredAspectRatio?.trim() || undefined;
   const hasSizing = height !== undefined || minHeight !== undefined || aspectRatio !== undefined;
+  const fitEnabled = hasSizing || centerTilesVertically;
   const [fit, setFit] = useState({ scale: 1, offset: 0 });
 
   useLayoutEffect(() => {
     const scene = sceneRef.current;
     const content = contentRef.current;
 
-    if (!hasSizing || !scene || !content) return;
+    if (!fitEnabled || !scene || !content) return;
 
     const updateFit = () => {
-      // Measure layout dimensions: transforms must not feed back into the next measurement.
-      const naturalHeight = content.offsetHeight;
-      const sceneStyle = getComputedStyle(scene);
-      const availableHeight = Math.max(
-        0,
-        scene.clientHeight -
-          parseFloat(sceneStyle.paddingTop) -
-          parseFloat(sceneStyle.paddingBottom),
-      );
-      const scale = naturalHeight > 0 ? Math.min(1, availableHeight / naturalHeight) : 1;
-      const offset = Math.max(0, (availableHeight - naturalHeight * scale) / 2);
+      const tile = centerTilesVertically
+        ? tileRowRef.current?.querySelector<HTMLElement>('[data-digits]')
+        : undefined;
+      const { scale, offset } = measureBannerFit(scene, content, tile ?? undefined);
 
       setFit((previous) =>
         previous.scale === scale && previous.offset === offset ? previous : { scale, offset },
@@ -94,15 +133,17 @@ function useBannerFit(
 
     observer.observe(scene);
     observer.observe(content);
+    if (tileRowRef.current) observer.observe(tileRowRef.current);
 
     return () => observer.disconnect();
-  }, [hasSizing, height, minHeight, aspectRatio]);
+  }, [fitEnabled, height, minHeight, aspectRatio, centerTilesVertically]);
 
   return {
     sceneRef,
     contentRef,
+    tileRowRef,
     sizeStyle: { height, minHeight, aspectRatio },
-    contentStyle: hasSizing ? { transform: `scale(${fit.scale})`, top: fit.offset } : undefined,
+    contentStyle: fitEnabled ? { transform: `scale(${fit.scale})`, top: fit.offset } : undefined,
   };
 }
 
@@ -242,6 +283,8 @@ export function Countdown({
   numberFontSize,
   numberEffect = 'none',
   tileBackgroundImage,
+  tileSize = 75,
+  centerTilesVertically = false,
   tileSpacing,
   targetDate = '',
   targetTime = '00:00',
@@ -257,10 +300,11 @@ export function Countdown({
   bannerBorderColor,
   bannerBorderThickness = 1,
 }: CountdownProps) {
-  const { sceneRef, contentRef, sizeStyle, contentStyle } = useBannerFit(
+  const { sceneRef, contentRef, tileRowRef, sizeStyle, contentStyle } = useBannerFit(
     bannerHeight,
     minHeight,
     aspectRatio,
+    centerTilesVertically,
   );
   const headingId = useId();
   const paintFilterId = `${headingId}-paint`;
@@ -268,9 +312,11 @@ export function Countdown({
   const bannerStyle: CSSProperties & {
     '--countdown-banner-radius': string;
     '--countdown-banner-border-color'?: string;
+    '--countdown-tile-size': string;
   } = {
     '--countdown-banner-radius': `${getNonNegativeSize(bannerCornerRadius)}px`,
     '--countdown-banner-border-color': bannerBorderColor,
+    '--countdown-tile-size': `${Math.min(100, Math.max(10, getNonNegativeSize(tileSize, 75)))}%`,
     borderWidth: getNonNegativeSize(bannerBorderThickness, 1),
     ...sizeStyle,
     backgroundImage:
@@ -386,6 +432,7 @@ export function Countdown({
             aria-hidden="true"
             className={clsx(styles.clock, !showSeconds && styles.clockWithoutSeconds)}
             key={`${input}/${flip}`}
+            ref={tileRowRef}
             style={{ gap: tileSpacing == null ? undefined : getNonNegativeSize(tileSpacing) }}
           >
             {visibleUnits.map((unit) => (

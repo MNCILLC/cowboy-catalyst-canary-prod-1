@@ -136,10 +136,20 @@ an announcement every second; completion is announced separately.
 Old West uses sunset ochre, terracotta silhouettes, rustic walnut wood tiles and cream numerals by default. The title, default flip numerals, and unit labels use the locally bundled IFC Insane Rodeo Bold
 font supplied from the project owner’s installed fonts (see
 `vibes/soul/sections/countdown/FONT-NOTICE.txt`). No external font request is needed.
+Enable **Center tiles vertically** to align the middle of the number tiles with
+the middle of the banner. The title stays above the tiles and the labels and status
+stay below. Content scales down when needed to fit both sides of the midpoint.
+This works with automatic sizing, Banner height, Min Height, and Aspect Ratio, and
+updates when the banner width or tile size changes. It defaults to off, preserving
+the existing content-group alignment.
+
+**Tile size** sets the tile row's size relative to the banner width, from **10% to
+100%**. It defaults to **75%**, preserving the current size. Each banner can have
+its own value. For example, use **50%** for smaller tiles and more visible background.
 Tiles stay in a single row at every width, with four columns when seconds are shown
-and three when hidden. The four-tile row uses 75% of the banner's content width;
-the three-tile row uses 56.25%. Both stay centered, leaving more background visible
-around the tiles. There is no fixed maximum row width.
+and three when hidden. The four-tile row uses the selected percentage of the banner's
+content width; the three-tile row uses three quarters of that percentage. Both stay
+centered. There is no fixed maximum row width.
 Tile widths, default numeral sizes, automatic gaps, and label spacing shrink with
 the available width, including on desktop, instead of switching to two rows on mobile.
 The registration's style selector is ready for additional appearances.

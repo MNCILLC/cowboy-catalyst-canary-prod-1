@@ -102,6 +102,21 @@ runtime.registerComponent(Countdown, {
       ],
       defaultValue: 'none',
     }),
+    tileSize: Number({
+      label: 'Tile size',
+      description:
+        'Scales the tiles relative to the banner width. Smaller values reveal more background.',
+      defaultValue: 75,
+      min: 10,
+      max: 100,
+      step: 1,
+      suffix: '%',
+    }),
+    centerTilesVertically: Checkbox({
+      label: 'Center tiles vertically',
+      description: 'Center the number tiles in the banner, with the title above and labels below.',
+      defaultValue: false,
+    }),
     tileSpacing: Number({
       label: 'Tile spacing',
       description:

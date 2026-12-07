@@ -134,13 +134,13 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(4px, 2.8%, 26px);
-  width: 75%;
+  width: var(--countdown-tile-size, 75%);
   margin-inline: auto;
 }
 
 .clock.clockWithoutSeconds {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 56.25%;
+  width: calc(var(--countdown-tile-size, 75%) * 0.75);
 }
 
 .unit {
