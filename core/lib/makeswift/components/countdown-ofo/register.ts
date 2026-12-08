@@ -160,12 +160,14 @@ runtime.registerComponent(CountdownOfo, {
     }),
     flip: Select({
       label: 'Flip',
+      description: 'Style default uses None for Modern Digital and Half for Old West.',
       options: [
+        { value: 'style-default', label: 'Style default' },
         { value: 'none', label: 'None' },
         { value: 'half', label: 'Half' },
         { value: 'full', label: 'Full' },
       ],
-      defaultValue: 'half',
+      defaultValue: 'style-default',
     }),
     backgroundImage: Image({
       label: 'Background image',

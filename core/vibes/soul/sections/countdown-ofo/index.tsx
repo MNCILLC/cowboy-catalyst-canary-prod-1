@@ -30,7 +30,7 @@ export interface CountdownOfoProps {
   targetTime?: string;
   showSeconds?: boolean;
   appearance?: 'old-west' | 'modern-digital';
-  flip?: 'none' | 'half' | 'full';
+  flip?: 'style-default' | 'none' | 'half' | 'full';
   transparentBackground?: boolean;
   backgroundImage?: string;
   bannerHeight?: string | number;
@@ -42,6 +42,12 @@ export interface CountdownOfoProps {
 }
 
 const units = ['days', 'hours', 'minutes', 'seconds'] as const;
+
+function resolveFlip(appearance: CountdownOfoProps['appearance'], flip: CountdownOfoProps['flip']) {
+  if (flip && flip !== 'style-default') return flip;
+
+  return appearance === 'modern-digital' ? 'none' : 'half';
+}
 
 function getFontSize(size?: number): number | undefined {
   return size != null && Number.isFinite(size) && size > 0 ? size : undefined;
@@ -295,7 +301,7 @@ export function CountdownOfo({
   targetTime = '00:00',
   showSeconds = true,
   appearance = 'old-west',
-  flip = 'half',
+  flip: configuredFlip,
   transparentBackground = false,
   backgroundImage = '',
   bannerHeight,
@@ -305,6 +311,7 @@ export function CountdownOfo({
   bannerBorderColor,
   bannerBorderThickness = 1,
 }: CountdownOfoProps) {
+  const flip = resolveFlip(appearance, configuredFlip);
   const { sceneRef, contentRef, tileRowRef, sizeStyle, contentStyle } = useBannerFit(
     bannerHeight,
     minHeight,

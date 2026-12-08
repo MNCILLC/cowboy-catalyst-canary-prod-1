@@ -136,15 +136,20 @@ occurrence, following JavaScript's local Date behavior.
 
 **Flip** controls how changed numbers animate:
 
+- **Style default** (default): uses None for Modern Digital and Half for Old West.
+  Switching styles automatically follows the selected style's default animation.
 - **None**: numbers update immediately on a seamless tile without a transition.
   Theme defaults, custom images, fonts, colors, and the separate Painted finish still apply.
-- **Half** (default): the existing split-flap panels fold down across the middle.
+- **Half**: the existing split-flap panels fold down across the middle.
 - **Full**: each number is displayed on one seamless tile. The previous tile drops
   straight down without rotating or fading, revealing the new value. It remains
   fully opaque until it falls past the countdown’s bottom edge and is clipped.
   There is no center seam or hinge. Only units whose values change animate.
 
-Existing countdowns default to Half. Changing Flip in the editor immediately switches
+Explicitly saved None, Half, and Full selections remain selected when switching styles.
+For an existing countdown with a saved flip mode, select **Style default** to follow
+the theme. Countdowns without a saved mode use the selected style's default.
+Changing Flip in the editor immediately switches
 presentation without restarting the countdown or replaying an old transition.
 Reduced-motion preferences disable both animations.
 
