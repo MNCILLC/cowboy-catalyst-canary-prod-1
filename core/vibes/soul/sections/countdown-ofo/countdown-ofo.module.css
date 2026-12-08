@@ -1,0 +1,372 @@
+@font-face {
+  font-family: 'Cowboy Countdown OFO IFC Insane Rodeo';
+  src: url('./ifc-insane-rodeo-bold.ttf') format('truetype');
+  font-display: swap;
+  size-adjust: 150%;
+  ascent-override: 75%;
+  descent-override: 25%;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.root {
+  min-width: 0;
+  container-type: inline-size;
+  container-name: countdown-ofo-layout;
+}
+
+/* Makeswift's padding class overrides these defaults, including an explicit zero. */
+:where(.scene) {
+  padding: clamp(22px, 4.2%, 48px) clamp(20px, 5%, 64px) 14px;
+}
+
+.scene {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--countdown-ofo-banner-border-color, #81502d);
+  border-radius: var(--countdown-ofo-banner-radius, 0px);
+  background:
+    radial-gradient(ellipse at 50% 8%, #fff0b5 0%, #f5c86b 36%, transparent 72%),
+    linear-gradient(#d89347, #efb561 55%, #a4512e);
+  color: #3c2015;
+}
+
+.scene::after {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+  inset: 0;
+  opacity: 0.18;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #75452c20 3px 4px);
+}
+
+.landscape {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.landscape::before,
+.landscape::after {
+  position: absolute;
+  inset: 40% -1px 0;
+  content: '';
+  background: #a14e2d26;
+  clip-path: polygon(
+    0 30%,
+    8% 42%,
+    14% 32%,
+    23% 63%,
+    32% 69%,
+    37% 50%,
+    40% 49%,
+    43% 68%,
+    57% 78%,
+    66% 62%,
+    71% 32%,
+    75% 30%,
+    80% 57%,
+    91% 40%,
+    100% 16%,
+    100% 100%,
+    0 100%
+  );
+}
+
+.landscape::after {
+  inset: 60% -1px 0;
+  background: #6e2c2024;
+  transform: scaleX(-1);
+}
+
+.content {
+  transform-origin: top center;
+  position: relative;
+}
+
+.title {
+  margin: 0 auto clamp(24px, 4cqi, 40px);
+  max-width: 30ch;
+  font-family: 'Cowboy Countdown OFO IFC Insane Rodeo', Georgia, serif;
+  font-size: clamp(24px, 4.3cqi, 48px);
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px #fff0b180;
+}
+
+.imageBackground {
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.imageBackground::after,
+.imageBackground .landscape {
+  display: none;
+}
+
+.transparent {
+  border-color: transparent;
+  background: none;
+}
+
+.transparent::after,
+.transparent .landscape {
+  display: none;
+}
+
+.transparent .title {
+  text-shadow: none;
+}
+
+.clock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 2.8%, 26px);
+  width: var(--countdown-ofo-tile-size, 75%);
+  margin-inline: auto;
+}
+
+.clock.clockWithoutSeconds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: calc(var(--countdown-ofo-tile-size, 75%) * 0.75);
+}
+
+.unit {
+  min-width: 0;
+  text-align: center;
+  container-type: inline-size;
+}
+
+.card {
+  --countdown-ofo-wood: linear-gradient(180deg, #170b0310, #170b0338), url('./rustic-wood.webp');
+
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid #9d703e;
+  border-radius: 0;
+  background: #4c2c17;
+  box-shadow: inset 0 0 0 3px #ffe0a31a;
+  color: #ffe7a7;
+  font-family: 'Cowboy Countdown OFO IFC Insane Rodeo', Georgia, serif;
+  font-size: 59cqi;
+  font-weight: 700;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  perspective: 600px;
+  text-shadow: 0 2px 1px #000;
+}
+
+.card[data-digits='3'] {
+  font-size: 40cqi;
+}
+.card[data-digits='4'] {
+  font-size: 30cqi;
+}
+.card[data-digits='5'] {
+  font-size: 24cqi;
+}
+.card[data-digits='6'] {
+  font-size: 20cqi;
+}
+.card[data-digits='7'] {
+  font-size: 17cqi;
+}
+
+.half {
+  position: absolute;
+  inset-inline: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  background-color: #4c2c17;
+}
+
+/* Each flap clips the same full-height surface, preserving the image's aspect ratio. */
+.half::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: calc(100cqi - 2px);
+  background-image: var(--countdown-ofo-tile-image, var(--countdown-ofo-wood));
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.numeral {
+  opacity: var(--countdown-ofo-number-opacity, 1);
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  height: calc(100cqi - 2px);
+  align-items: center;
+  justify-content: center;
+  padding-left: 0.06em;
+  line-height: 1;
+}
+
+.effectDefinitions {
+  position: absolute;
+  pointer-events: none;
+}
+
+.painted .numeral {
+  text-shadow: none;
+  filter: var(--countdown-ofo-paint-filter);
+  mask-image: url('./brush-paint-mask.svg');
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+.top {
+  top: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #160f0b;
+  box-shadow:
+    inset 0 1px 0 #f4c48766,
+    inset 0 0 10px #170b0330;
+  transform-origin: bottom;
+}
+
+.top > .numeral,
+.fullFace > .numeral {
+  top: 0;
+}
+
+.bottom {
+  bottom: 0;
+  border-top: 1px solid #000;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 #ffe5a614;
+  transform-origin: top;
+}
+
+.bottom::before {
+  top: auto;
+  bottom: 0;
+}
+
+.bottom > .numeral {
+  bottom: 0;
+}
+
+.flaps {
+  position: absolute;
+  inset: 0;
+  perspective: 600px;
+}
+.flipTop {
+  z-index: 3;
+  animation: fold-down 280ms ease-in forwards;
+}
+.waitingBottom {
+  z-index: 1;
+  animation: hide-old 560ms step-end forwards;
+}
+.flipBottom {
+  z-index: 2;
+  transform: rotateX(90deg);
+  animation: unfold-down 280ms 280ms ease-out forwards;
+}
+
+.fullFace {
+  position: absolute;
+  inset: -1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 0.06em;
+  border: 1px solid #9d703e;
+  border-radius: 0;
+  background-color: #4c2c17;
+  background-image: var(--countdown-ofo-tile-image, var(--countdown-ofo-wood));
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0 #f4c48766,
+    inset 0 0 12px #170b0340;
+  line-height: 1;
+  backface-visibility: hidden;
+}
+
+.fullFall {
+  z-index: 2;
+  animation: fall-down 640ms cubic-bezier(0.4, 0, 0.8, 0.6) forwards;
+}
+
+.label {
+  display: block;
+  margin-top: clamp(6px, 8cqi, 18px);
+  font-family: 'Cowboy Countdown OFO IFC Insane Rodeo', Georgia, serif;
+  font-size: clamp(8px, 11cqi, 18px);
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@keyframes fold-down {
+  from {
+    transform: rotateX(0);
+  }
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes unfold-down {
+  from {
+    transform: rotateX(90deg);
+  }
+  to {
+    transform: rotateX(0);
+  }
+}
+
+@keyframes fall-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(var(--countdown-ofo-fall-distance, 100vh));
+  }
+}
+
+@keyframes hide-old {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flaps,
+  .fullFall {
+    display: none;
+  }
+}
