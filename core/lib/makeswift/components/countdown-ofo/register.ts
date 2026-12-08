@@ -161,6 +161,7 @@ runtime.registerComponent(CountdownOfo, {
     flip: Select({
       label: 'Flip',
       options: [
+        { value: 'none', label: 'None' },
         { value: 'half', label: 'Half' },
         { value: 'full', label: 'Full' },
       ],

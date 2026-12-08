@@ -30,7 +30,7 @@ export interface CountdownOfoProps {
   targetTime?: string;
   showSeconds?: boolean;
   appearance?: 'old-west' | 'modern-digital';
-  flip?: 'half' | 'full';
+  flip?: 'none' | 'half' | 'full';
   transparentBackground?: boolean;
   backgroundImage?: string;
   bannerHeight?: string | number;
@@ -173,7 +173,7 @@ function FlipCard({
   numberFontSize?: number;
   numberEffect?: 'none' | 'painted';
   tileBackgroundImage?: string;
-  flip: 'half' | 'full';
+  flip: 'none' | 'half' | 'full';
   paintFilterId: string;
 }) {
   const [frame, setFrame] = useState({ current: value, previous: value });
@@ -181,7 +181,11 @@ function FlipCard({
   // Updating this component during render keeps the two flap faces in sync with each tick.
   if (frame.current !== value) setFrame({ current: value, previous: frame.current });
 
-  const animate = frame.previous !== '--' && frame.current !== '--' && frame.previous !== value;
+  const animate =
+    flip !== 'none' &&
+    frame.previous !== '--' &&
+    frame.current !== '--' &&
+    frame.previous !== value;
   const tileImage = tileBackgroundImage?.trim();
   const cardStyle: CSSProperties & {
     '--countdown-ofo-tile-image'?: string;
@@ -206,7 +210,7 @@ function FlipCard({
         data-digits={Math.max(value.length, frame.previous.length)}
         style={cardStyle}
       >
-        {flip === 'full' ? (
+        {flip !== 'half' ? (
           <>
             <div className={styles.fullFace}>
               <span className={styles.numeral}>{value}</span>

@@ -18,7 +18,7 @@ decorative shadows. No image or external font is needed for these defaults.
 
 Themes only provide visual defaults. Custom images, fonts, colors, sizes, borders,
 and all other controls still take precedence and stay selected when switching
-themes. Clear an override to reveal the selected theme's default. Both flip modes,
+themes. Clear an override to reveal the selected theme's default. All flip modes,
 Painted effect, transparency, responsive sizing, and timer behavior remain available.
 **Old West** remains the default style for new and existing countdowns.
 
@@ -82,8 +82,8 @@ can be cleared independently to use the selected style’s default: dark brown
 or white (`#fff`) for all Modern Digital text.
 Clearing a color preserves font and size overrides. Existing explicitly selected
 colors remain selected until cleared. The number tiles
-have square corners and a 1:1 aspect ratio at every container size in both Half and
-Full modes. Font size changes do not change tile dimensions.
+have square corners and a 1:1 aspect ratio at every container size in all flip
+modes. Font size changes do not change tile dimensions.
 **Title font**, **Label font**, and **Number font** independently select the family,
 weight, and style for the heading, all four unit labels, and the numbers. Each picker
 is optional and can be cleared independently to use the selected style’s default.
@@ -126,7 +126,7 @@ Half mode aligns the two cropped halves of the same image; Full mode carries it
 with the falling tile. Clear the picker to restore the Old West rustic wood texture
 or Modern Digital's plain tiles with no background image. Tile
 images are independent of the banner image and remain visible in transparent mode.
-Neither flip mode displays hinge accents.
+No flip mode displays hinge accents.
 
 The target is interpreted in **each visitor's local time zone**, so a 9 PM target
 ends at 9 PM wherever the visitor is. Visitors in different zones will reach zero
@@ -136,6 +136,8 @@ occurrence, following JavaScript's local Date behavior.
 
 **Flip** controls how changed numbers animate:
 
+- **None**: numbers update immediately on a seamless tile without a transition.
+  Theme defaults, custom images, fonts, colors, and the separate Painted finish still apply.
 - **Half** (default): the existing split-flap panels fold down across the middle.
 - **Full**: each number is displayed on one seamless tile. The previous tile drops
   straight down without rotating or fading, revealing the new value. It remains
@@ -175,7 +177,7 @@ The registration's style selector is ready for additional appearances.
 
 Verify with `TZ=America/Chicago node --test lib/countdown-ofo.test.mts` from `core/`,
 plus formatting, ESLint, and TypeScript checks. Browser checks should cover desktop
-and mobile widths, both Flip modes, changing Flip during a transition, native style
+and mobile widths, all Flip modes, changing Flip during a transition, native style
 controls, changing the target, invalid dates,
 expiration, reduced motion, and multiple independent timers.
 
