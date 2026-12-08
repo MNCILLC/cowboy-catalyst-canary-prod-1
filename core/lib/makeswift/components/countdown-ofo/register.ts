@@ -128,7 +128,7 @@ runtime.registerComponent(CountdownOfo, {
     tileBackgroundImage: Image({
       label: 'Tile background image',
       description:
-        'Choose an image for all number tiles. Leave empty to use the rustic wood texture.',
+        'Choose an image for all number tiles. Clear to use the selected style’s default: wood for Old West, no image for Modern Digital.',
       format: Image.Format.URL,
     }),
     labelColor: Color({
@@ -169,7 +169,7 @@ runtime.registerComponent(CountdownOfo, {
     backgroundImage: Image({
       label: 'Background image',
       description:
-        'Fits the entire image without cropping. Different aspect ratios leave empty space. Clear to use the Old West background.',
+        'Fits the entire image without cropping. Different aspect ratios leave empty space. Clear to use the selected style’s default background.',
       format: Image.Format.URL,
     }),
     showSeconds: Checkbox({
@@ -180,13 +180,15 @@ runtime.registerComponent(CountdownOfo, {
     }),
     transparentBackground: Checkbox({
       label: 'Transparent background',
-      description:
-        'Show only the title, wooden number tiles, and labels over your page background.',
+      description: 'Show only the title, number tiles, and labels over your page background.',
       defaultValue: false,
     }),
     appearance: Select({
       label: 'Style',
-      options: [{ value: 'old-west', label: 'Old West' }],
+      options: [
+        { value: 'old-west', label: 'Old West' },
+        { value: 'modern-digital', label: 'Modern Digital' },
+      ],
       defaultValue: 'old-west',
     }),
   },

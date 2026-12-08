@@ -29,7 +29,7 @@ export interface CountdownOfoProps {
   targetDate?: string;
   targetTime?: string;
   showSeconds?: boolean;
-  appearance?: 'old-west';
+  appearance?: 'old-west' | 'modern-digital';
   flip?: 'half' | 'full';
   transparentBackground?: boolean;
   backgroundImage?: string;

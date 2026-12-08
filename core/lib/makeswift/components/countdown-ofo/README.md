@@ -5,11 +5,22 @@ Makeswift type, `CountdownOfo` component, file paths, and styling identifiers ar
 separate so both components can coexist after a future branch merge.
 
 Add **Sections / Countdown OFO** in Makeswift. Set **Title**, **Target date** (`YYYY-MM-DD`),
-**Target time** (`HH:MM` or `HH:MM:SS`, 24-hour), and **Style → Old West**. Margin,
+**Target time** (`HH:MM` or `HH:MM:SS`, 24-hour), and **Style**. Margin,
 padding, and width use Makeswift's native responsive style controls. Padding sets
 space inside the banner background and border; margin sets space outside it.
 Setting padding to 0 removes that inset. Clear the title
 to hide the heading. No target date is assumed.
+
+**Style → Modern Digital** supplies a solid blue (`#2563eb`) banner, plain dark navy
+(`#0f172a`) number tiles with no background image, and white system sans-serif text
+for the numbers, title, and labels. It removes the Old West landscape, texture, and
+decorative shadows. No image or external font is needed for these defaults.
+
+Themes only provide visual defaults. Custom images, fonts, colors, sizes, borders,
+and all other controls still take precedence and stay selected when switching
+themes. Clear an override to reveal the selected theme's default. Both flip modes,
+Painted effect, transparency, responsive sizing, and timer behavior remain available.
+**Old West** remains the default style for new and existing countdowns.
 
 **Show seconds** defaults to on. Turn it off to hide the seconds tile and label,
 leaving days, hours, and minutes in a centered three-column row, including on mobile.
@@ -18,7 +29,8 @@ completion timing stay the same.
 
 Use **Banner border color** and **Banner border thickness** to customize the single
 outer border. Thickness defaults to **1px**; set it to **0** to remove the border.
-Clear the color to restore the Old West default brown (`#81502d`). The decorative
+Clear the color to restore the selected style's border: Old West brown (`#81502d`)
+or Modern Digital blue (`#1d4ed8`). The decorative
 inner borders have been removed. Transparent background continues to hide the border.
 
 Use **Banner corner radius** to round the banner corners in pixels. It defaults
@@ -49,11 +61,12 @@ Use **Background image** to choose or upload an image for the entire banner. The
 image is centered and fits entirely inside the banner without stretching or cropping.
 Different image and banner aspect ratios leave empty space around the image.
 Leaving the picker empty (the default), or clearing an image,
-restores the existing CSS sunset and landscape. Selecting an image replaces the
+restores the selected style's background: the Old West sunset and landscape or the
+Modern Digital solid blue. Selecting an image replaces the
 sunset, landscape, and texture overlay; the outer border remains. The decorative
 star and horizontal accents above the title have been removed.
 
-Enable **Transparent background** to show only the title, wooden number tiles, and
+Enable **Transparent background** to show only the title, number tiles, and
 unit labels over the surrounding page. The sunset, landscape, and border are hidden. The option defaults to off, preserving existing countdowns. Native
 margin, padding, and width controls still apply; both flip animations and the
 countdown’s clipping boundary continue to work. Setup and completion messages remain
@@ -61,20 +74,22 @@ available when needed. Transparency takes priority over a selected background im
 turning it off shows the saved image again.
 
 Use **Title color** for the heading and **Label color** for all visible unit labels
-(Days, Hours, Minutes, and optionally Seconds). Both default to the existing dark brown and work
+(Days, Hours, Minutes, and optionally Seconds). Both default to dark brown in Old West and white in Modern Digital, and work
 with either background setting. **Number color** controls all visible number tiles,
-including their animated faces, and defaults to the existing cream. Each color picker
+including their animated faces, and defaults to cream in Old West or white in Modern Digital. Each color picker
 can be cleared independently to use the selected style’s default: dark brown
-(`#3c2015`) for the Old West title and labels, and cream (`#ffe7a7`) for its numbers.
+(`#3c2015`) for the Old West title and labels, cream (`#ffe7a7`) for its numbers,
+or white (`#fff`) for all Modern Digital text.
 Clearing a color preserves font and size overrides. Existing explicitly selected
-colors remain selected until cleared. The wooden tiles
+colors remain selected until cleared. The number tiles
 have square corners and a 1:1 aspect ratio at every container size in both Half and
 Full modes. Font size changes do not change tile dimensions.
 **Title font**, **Label font**, and **Number font** independently select the family,
 weight, and style for the heading, all four unit labels, and the numbers. Each picker
 is optional and can be cleared independently to use the selected style’s default.
-For Old West, that is locally bundled IFC Insane Rodeo Bold, bold weight, normal
-(non-italic) style. Clearing a font does not clear its separate size or color setting.
+For Old West, that is locally bundled IFC Insane Rodeo Bold; for Modern Digital,
+it is system sans-serif. Both use bold weight and normal (non-italic) style.
+Clearing a font does not clear its separate size or color setting.
 Existing explicitly selected fonts remain selected until cleared.
 
 **Title font size** and **Label font size** set fixed pixel sizes for the heading and
@@ -108,7 +123,8 @@ height scales the content down, tile spacing scales with it.
 Use **Tile background image** to choose or upload one image for all four number
 tiles. It is centered and cropped to cover each whole tile without stretching.
 Half mode aligns the two cropped halves of the same image; Full mode carries it
-with the falling tile. Clear the picker to restore the rustic wood texture. Tile
+with the falling tile. Clear the picker to restore the Old West rustic wood texture
+or Modern Digital's plain tiles with no background image. Tile
 images are independent of the banner image and remain visible in transparent mode.
 Neither flip mode displays hinge accents.
 
@@ -163,7 +179,7 @@ and mobile widths, both Flip modes, changing Flip during a transition, native st
 controls, changing the target, invalid dates,
 expiration, reduced motion, and multiple independent timers.
 
-The number tiles share a locally bundled `rustic-wood.webp` texture generated with
+The Old West number tiles share a locally bundled `rustic-wood.webp` texture generated with
 the built-in image-generation tool: dark, weathered walnut with horizontal grain,
 subtle knots, and scratches. Half mode aligns the top and bottom halves of the same
 texture; Full mode carries the entire texture with the falling tile.

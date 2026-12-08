@@ -105,6 +105,45 @@
   text-shadow: 0 2px #fff0b180;
 }
 
+/* Themes supply defaults; inline Makeswift controls continue to take precedence. */
+.root:where([data-countdown-ofo-style='modern-digital']) {
+  border-color: var(--countdown-ofo-banner-border-color, #1d4ed8);
+  background: #2563eb;
+  color: #fff;
+}
+
+.root:where([data-countdown-ofo-style='modern-digital'])::after,
+.root:where([data-countdown-ofo-style='modern-digital']) .landscape {
+  display: none;
+}
+
+.root:where([data-countdown-ofo-style='modern-digital']) .title,
+.root:where([data-countdown-ofo-style='modern-digital']) .label,
+.root:where([data-countdown-ofo-style='modern-digital']) .card {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  text-shadow: none;
+}
+
+.root:where([data-countdown-ofo-style='modern-digital']) .card {
+  --countdown-ofo-default-tile-image: none;
+
+  color: #fff;
+}
+
+.root:where([data-countdown-ofo-style='modern-digital']) .card,
+.root:where([data-countdown-ofo-style='modern-digital']) .half,
+.root:where([data-countdown-ofo-style='modern-digital']) .fullFace {
+  background-color: #0f172a;
+  border-color: #334155;
+  box-shadow: none;
+}
+
 .imageBackground {
   background-size: contain;
   background-position: center;
@@ -150,7 +189,8 @@
 }
 
 .card {
-  --countdown-ofo-wood: linear-gradient(180deg, #170b0310, #170b0338), url('./rustic-wood.webp');
+  --countdown-ofo-default-tile-image:
+    linear-gradient(180deg, #170b0310, #170b0338), url('./rustic-wood.webp');
 
   position: relative;
   box-sizing: border-box;
@@ -203,7 +243,7 @@
   inset-inline: 0;
   top: 0;
   height: calc(100cqi - 2px);
-  background-image: var(--countdown-ofo-tile-image, var(--countdown-ofo-wood));
+  background-image: var(--countdown-ofo-tile-image, var(--countdown-ofo-default-tile-image));
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -295,7 +335,7 @@
   border: 1px solid #9d703e;
   border-radius: 0;
   background-color: #4c2c17;
-  background-image: var(--countdown-ofo-tile-image, var(--countdown-ofo-wood));
+  background-image: var(--countdown-ofo-tile-image, var(--countdown-ofo-default-tile-image));
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
