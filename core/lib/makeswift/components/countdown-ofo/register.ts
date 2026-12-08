@@ -128,7 +128,7 @@ runtime.registerComponent(CountdownOfo, {
     tileBackgroundImage: Image({
       label: 'Tile background image',
       description:
-        'Choose an image for all number tiles. Clear to use the selected style’s default: wood for Old West, no image for Modern Digital.',
+        'Choose an image for all number tiles. Clear to use the selected style’s default: wood for Old West, no image for Modern Digital, shaded charcoal for 70s Flip.',
       format: Image.Format.URL,
     }),
     labelColor: Color({
@@ -160,7 +160,7 @@ runtime.registerComponent(CountdownOfo, {
     }),
     flip: Select({
       label: 'Flip',
-      description: 'Style default uses None for Modern Digital and Half for Old West.',
+      description: 'Style default uses None for Modern Digital and Half for Old West and 70s Flip.',
       options: [
         { value: 'style-default', label: 'Style default' },
         { value: 'none', label: 'None' },
@@ -191,6 +191,7 @@ runtime.registerComponent(CountdownOfo, {
       options: [
         { value: 'old-west', label: 'Old West' },
         { value: 'modern-digital', label: 'Modern Digital' },
+        { value: '70s-flip', label: '70s Flip' },
       ],
       defaultValue: 'old-west',
     }),
