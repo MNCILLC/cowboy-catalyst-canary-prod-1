@@ -1,13 +1,11 @@
 import 'server-only';
 
-import { Redis } from '@upstash/redis';
-
 import { warehouseApi } from './api';
 import type { CheckTestClaim } from './check-test';
 import { getWarehouseConfiguration } from './config';
+import { recordPaymentAttempt } from './payment-attempt-server';
 import { type SubmissionCheckout, type SubmissionSnapshot, submissionSnapshot } from './submission';
 import {
-  claimTestProviderAttempt,
   readTestProviderPolicy,
   testProviderAuthorization,
   type TestProviderClaim,
@@ -80,6 +78,7 @@ export interface TestProviderInput {
   cartId: string;
   revision: string;
   warehouseId: string;
+  singleAttemptPerCart?: boolean;
   submission?: SubmissionSnapshot;
   claim?: TestProviderClaim;
   checkClaim?: CheckTestClaim;
@@ -198,24 +197,12 @@ async function authorizeCartTestProvider(input: TestProviderInput) {
   // Read current policy again: revocation/configuration changes must fail closed.
   assertCartPolicyCurrent(policy);
 
-  const redis = new Redis({
-    url: process.env.WAREHOUSE_REDIS_URL ?? '',
-    token: process.env.WAREHOUSE_REDIS_TOKEN ?? '',
-    retry: false,
-    enableAutoPipelining: false,
-    automaticDeserialization: false,
-    enableTelemetry: false,
-    cache: 'no-store',
-    signal: AbortSignal.timeout(5000),
-  });
-
   // Recheck immediately before claiming; unknown/live/missing provider state fails closed.
   await assertTestProviderEnabled(policy.storeHash);
   assertCartPolicyCurrent(policy);
 
-  await claimTestProviderAttempt(
-    redis,
-    process.env.WAREHOUSE_REDIS_NAMESPACE ?? '',
+  await recordPaymentAttempt(
+    input,
     policy,
     JSON.stringify({ submission: input.submission, methodId: input.claim.methodId }),
   );

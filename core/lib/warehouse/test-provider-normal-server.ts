@@ -1,14 +1,14 @@
 import 'server-only';
 
-import { Redis } from '@upstash/redis';
 import { z } from 'zod';
 
 import { warehouseApi } from './api';
 import { getWarehouseConfiguration } from './config';
 import type { VerifiedInStorePickup } from './in-store-pickup';
+import { recordPaymentAttempt } from './payment-attempt-server';
 import type { Warehouse } from './policy';
 import { sameCheckout, submissionReady, submissionSnapshot } from './submission';
-import { claimTestProviderAttempt, testProviderDenied } from './test-provider';
+import { testProviderDenied } from './test-provider';
 import { readTestPaymentMethods } from './test-provider-method';
 import {
   bigCommercePaymentsCard,
@@ -17,7 +17,6 @@ import {
   paymentAuthorization,
   readNormalTestProviderPolicy,
   testProviderHash,
-  type WarehouseGrantPolicy,
   type WarehousePaymentClaim,
   type WarehousePaymentMethod,
 } from './test-provider-normal';
@@ -325,31 +324,6 @@ function assertPolicyCurrent(
     throw testProviderDenied();
 }
 
-async function recordAttempt(policy: WarehouseGrantPolicy, cartId: string, fingerprint: string) {
-  const redis = new Redis({
-    url: process.env.WAREHOUSE_REDIS_URL ?? '',
-    token: process.env.WAREHOUSE_REDIS_TOKEN ?? '',
-    retry: false,
-    enableAutoPipelining: false,
-    automaticDeserialization: false,
-    enableTelemetry: false,
-    cache: 'no-store',
-    signal: AbortSignal.timeout(5000),
-  });
-
-  await claimTestProviderAttempt(
-    redis,
-    process.env.WAREHOUSE_REDIS_NAMESPACE ?? '',
-    {
-      id: policy.id,
-      storeHash: policy.storeHash,
-      channelId: policy.channelId,
-      cartId,
-    },
-    fingerprint,
-  );
-}
-
 function currentPaymentPolicy(legacy: boolean, attempt?: WarehousePaymentClaim) {
   if (process.env.BIGCOMMERCE_STORE_HASH !== directCardPolicy.storeHash) {
     const policy = readNormalTestProviderPolicy(process.env.WAREHOUSE_TEST_PROVIDER_POLICY);
@@ -467,9 +441,9 @@ export async function authorizeWarehousePayment(
 
   const authorization = paymentAuthorization(policy, binding, selected, secret(), attempt, legacy);
 
-  await recordAttempt(
+  await recordPaymentAttempt(
+    input,
     policy,
-    input.cartId,
     JSON.stringify({
       submission: snapshot,
       methodId: selected.methodId,

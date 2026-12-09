@@ -95,12 +95,22 @@ export function verifyCheckTestClaim(
     throw checkTestDenied();
 }
 
-// Persistent cart-scoped tombstone, intentionally without a TTL or release/replay path.
+// Persistent cart-scoped tombstone without a TTL while the protection is enabled.
 // Even a lost response consumes the attempt. Reconciliation is an operator action.
 export const CLAIM_CHECK_TEST_SCRIPT = `
 if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
 redis.call('SET', KEYS[1], ARGV[1])
 return 1
+`;
+
+// Only retire this cart's prior claim. A delayed off-policy request must not clear a
+// new claim created after the merchant turned protection back on.
+export const RELEASE_PRIOR_ATTEMPT_SCRIPT = `
+local existing = redis.call('GET', KEYS[1])
+if not existing then return 0 end
+local ok, record = pcall(cjson.decode, existing)
+if ok and type(record) == 'table' and type(record.claimedAt) == 'number' and record.claimedAt >= tonumber(ARGV[1]) then return 0 end
+return redis.call('DEL', KEYS[1])
 `;
 
 export async function claimCheckTestAttempt(
@@ -130,7 +140,7 @@ export async function claimCheckTestAttempt(
     );
 }
 
-// Shared identity for read-only recovery and the permanent Check/Test provider claim.
+// Shared identity for the browser-facing recovery check and the atomic payment claim.
 export function testPaymentAttemptKey(
   namespace: string,
   scope: Pick<CheckTestPolicy, 'storeHash' | 'channelId' | 'cartId'>,

@@ -2,22 +2,47 @@ import 'server-only';
 
 import { Redis } from '@upstash/redis';
 
+import { warehouseApi } from './api';
 import { WarehouseValidationError } from './authorization';
-import { testPaymentAttemptKey } from './check-test';
+import { RELEASE_PRIOR_ATTEMPT_SCRIPT, testPaymentAttemptKey } from './check-test';
 import { getWarehouseConfiguration } from './config';
 import { directCardPolicy } from './test-provider-normal';
 import { authenticateWarehouseAccess } from './validation';
 
-// No order lookup, grant issuance, claim mutation or reset. A tombstone proves an attempt,
-// never payment success/failure. Authenticate before any Redis access or status disclosure.
+async function singleAttemptPerCartEnabled() {
+  const namespace = 'custom_checkout';
+  const key = 'single_attempt_per_cart';
+
+  try {
+    const fields = await warehouseApi<Array<{ namespace: string; key: string; value: string }>>(
+      `store/metafields?namespace=${namespace}&key:in=${key}&limit=2`,
+    );
+
+    if (Array.isArray(fields) && fields.length === 0) return false;
+
+    const field = fields[0];
+
+    return !(
+      fields.length === 1 &&
+      field?.namespace === namespace &&
+      field.key === key &&
+      field.value === 'false'
+    );
+  } catch {
+    return true;
+  }
+}
+
 export async function readSubmissionRecovery(
   token: string,
   origin: string,
   cartId: string,
   revision: string,
-): Promise<boolean> {
+) {
   const claims = authenticateWarehouseAccess(token, origin, cartId, revision);
 
+  const checkedAt = Date.now();
+  const singleAttemptPerCart = await singleAttemptPerCartEnabled();
   const { mode } = getWarehouseConfiguration();
 
   if (
@@ -28,7 +53,7 @@ export async function readSubmissionRecovery(
         claims.storeHash === directCardPolicy.storeHash)
     )
   )
-    return false;
+    return { singleAttemptPerCart, reviewRequired: false };
 
   try {
     if (!process.env.WAREHOUSE_REDIS_URL || !process.env.WAREHOUSE_REDIS_TOKEN)
@@ -44,13 +69,19 @@ export async function readSubmissionRecovery(
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
-    const value = await redis.get(
-      testPaymentAttemptKey(process.env.WAREHOUSE_REDIS_NAMESPACE ?? '', claims),
-    );
+    const key = testPaymentAttemptKey(process.env.WAREHOUSE_REDIS_NAMESPACE ?? '', claims);
 
-    // Even an unparseable non-null tombstone must never reopen purchasing.
-    return value !== null;
+    if (!singleAttemptPerCart) {
+      await redis.eval(RELEASE_PRIOR_ATTEMPT_SCRIPT, [key], [checkedAt]);
+
+      return { singleAttemptPerCart, reviewRequired: false };
+    }
+
+    return { singleAttemptPerCart, reviewRequired: (await redis.get(key)) !== null };
   } catch {
+    // Disabled protection does not require recovery storage to authorize checkout.
+    if (!singleAttemptPerCart) return { singleAttemptPerCart, reviewRequired: false };
+
     throw new WarehouseValidationError(
       'Cannot verify submission status. Do not place an order until verification is available.',
       503,

@@ -47,6 +47,7 @@ function load(name) {
     if (id === 'server-only') return {};
     if (id === 'node:crypto' || id === 'node:util') return require(id);
     if (id === 'zod') return require('zod');
+    if (id === './payment-attempt-server') return load('payment-attempt-server');
     if (id === './api')
       return {
         warehouseApi: async () => {
@@ -316,6 +317,14 @@ test('real private Redis atomically admits one contender and never replays a cla
         'new-grant',
       ),
     );
+
+    const key = pure.testPaymentAttemptKey('isolated', policy);
+    const { claimedAt } = JSON.parse(await client.command('GET', key));
+    // An off-policy request can retire a prior claim but never a newer concurrent claim.
+    assert.equal(await client.eval(pure.RELEASE_PRIOR_ATTEMPT_SCRIPT, [key], [claimedAt]), 0);
+    assert.equal(await client.eval(pure.RELEASE_PRIOR_ATTEMPT_SCRIPT, [key], [claimedAt + 1]), 1);
+    assert.equal(await client.eval(pure.RELEASE_PRIOR_ATTEMPT_SCRIPT, [key], [claimedAt + 1]), 0);
+    await pure.claimCheckTestAttempt(client, 'isolated', policy, 'after-reenable');
 
     // Simulate a committed write whose HTTP response is lost, using another synthetic cart.
     const other = { ...policy, cartId: '77777777-7777-4777-8777-777777777777' };

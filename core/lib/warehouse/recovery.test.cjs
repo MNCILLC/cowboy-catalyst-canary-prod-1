@@ -9,7 +9,7 @@ const ts = require('typescript');
 const { NextRequest, NextResponse } = require('next/server');
 const { z } = require('zod');
 const original = { ...process.env };
-let value, reads, broken, mode, apiCalls, grants;
+let setting, value, reads, broken, mode, apiCalls, grants;
 const cache = new Map();
 function load(name) {
   if (cache.has(name)) return cache.get(name).exports;
@@ -23,6 +23,13 @@ function load(name) {
     if (id === '@upstash/redis')
       return {
         Redis: class {
+          async eval(script, keys, args) {
+            if (broken) throw Error('offline');
+            assert.match(script, /DEL/);
+            assert.deepEqual(keys, [testPaymentAttemptKey(process.env.WAREHOUSE_REDIS_NAMESPACE, scope)]);
+            assert.ok(args[0] > 0);
+            value = null;
+          }
           async get(key) {
             reads.push(key);
             if (broken) throw Error('lost');
@@ -40,7 +47,8 @@ function load(name) {
     if (id === './locations') return { getEnabledWarehouses: async () => [] };
     if (id === './api')
       return {
-        warehouseApi: () => {
+        warehouseApi: (path) => {
+          if (path.startsWith('store/metafields?')) return setting;
           apiCalls++;
           throw Error('No live cart/API allowed');
         },
@@ -99,8 +107,9 @@ const read = (
   origin = 'https://checkout.example',
   cart = scope.cartId,
   revision = scope.revision,
-) => readSubmissionRecovery(t, origin, cart, revision);
+) => readSubmissionRecovery(t, origin, cart, revision).then(result => result.reviewRequired);
 beforeEach(() => {
+  setting = [{ namespace: 'custom_checkout', key: 'single_attempt_per_cart', value: 'true' }];
   value = null;
   reads = [];
   broken = false;
@@ -130,6 +139,41 @@ test('reads the exact permanent claim key; no grant, API, record, write or TTL a
     testPaymentAttemptKey('synthetic-recovery', scope),
   ]);
   assert.equal(apiCalls, 0);
+});
+test('explicit false allows retries even when recovery storage is unavailable', async () => {
+  setting = [{ namespace: 'custom_checkout', key: 'single_attempt_per_cart', value: 'false' }];
+  value = 'claimed';
+  broken = true;
+  assert.deepEqual(await readSubmissionRecovery(token(), 'https://checkout.example', scope.cartId, scope.revision), {
+    singleAttemptPerCart: false, reviewRequired: false,
+  });
+  assert.deepEqual(reads, []);
+});
+test('an existing cart leaves review when disabled and starts unlocked when re-enabled', async () => {
+  const field = { namespace: 'custom_checkout', key: 'single_attempt_per_cart', value: 'true' };
+  setting = [field];
+  value = 'claimed';
+  assert.equal(await read(), true);
+  field.value = 'false';
+  assert.equal(await read(), false);
+  field.value = 'true';
+  assert.equal(await read(), false);
+});
+test('a missing metafield disables both checks and releases a previously claimed cart', async () => {
+  setting = [];
+  value = 'claimed';
+  const result = await readSubmissionRecovery(token(), 'https://checkout.example', scope.cartId, scope.revision);
+  assert.deepEqual(result, { singleAttemptPerCart: false, reviewRequired: false });
+  assert.deepEqual(reads, []);
+  assert.equal(value, null);
+});
+test('malformed or ambiguous metafield responses keep protection enabled', async () => {
+  const field = { namespace: 'custom_checkout', key: 'single_attempt_per_cart', value: 'false' };
+  value = 'claimed';
+  for (const fields of [null, [field, field], [{ ...field, value: 'invalid' }], [{ ...field, key: 'other' }]]) {
+    setting = fields;
+    assert.equal(await read(), true);
+  }
 });
 test('any existing tombstone remains blocked even after policy removal or malformed contents', async () => {
   for (const stored of ['malformed', '', 0, {}]) {
@@ -262,4 +306,18 @@ test('route returns bounded recovery before converted-cart lookup and before gra
   }
   assert.equal(grants, 0);
   assert.equal(apiCalls, 0);
+  setting = [];
+  const retry = await mod.exports.POST(new NextRequest('https://backend.example/api/warehouse/validate', {
+    method: 'POST',
+    headers: { origin: 'https://checkout.example', authorization: 'Bearer ' + token() },
+    body: JSON.stringify({ cartId: scope.cartId, revision: scope.revision }),
+  }));
+  // A converted cart still fails ordinary validation; the stale review must not mask that error.
+  const failure = await retry.json();
+  assert.equal(failure.singleAttemptPerCart, false);
+  assert.equal(failure.code, 'UNAVAILABLE');
+  assert.equal(failure.cartId, scope.cartId);
+  assert.equal(apiCalls, 1);
+  assert.equal(grants, 0);
+
 });
