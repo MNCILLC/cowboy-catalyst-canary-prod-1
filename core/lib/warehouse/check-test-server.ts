@@ -1,18 +1,16 @@
 import 'server-only';
 
-import { Redis } from '@upstash/redis';
-
 import { warehouseApi } from './api';
 import {
   checkTestAuthorization,
   type CheckTestClaim,
   checkTestDenied,
   type CheckTestPolicy,
-  claimCheckTestAttempt,
   readCheckTestPolicy,
   verifyCheckTestClaim,
 } from './check-test';
 import { getWarehouseConfiguration } from './config';
+import { recordPaymentAttempt } from './payment-attempt-server';
 import { type SubmissionCheckout, type SubmissionSnapshot, submissionSnapshot } from './submission';
 import { validateWarehouseCheckout } from './validation';
 
@@ -70,6 +68,7 @@ interface CheckTestInput {
   cartId: string;
   revision: string;
   warehouseId: string;
+  singleAttemptPerCart?: boolean;
   submission?: SubmissionSnapshot;
   claim?: CheckTestClaim;
 }
@@ -152,20 +151,8 @@ async function authorizeCartCheckTest(input: CheckTestInput) {
   )
     throw checkTestDenied();
 
-  const redis = new Redis({
-    url: process.env.WAREHOUSE_REDIS_URL ?? '',
-    token: process.env.WAREHOUSE_REDIS_TOKEN ?? '',
-    retry: false,
-    enableAutoPipelining: false,
-    automaticDeserialization: false,
-    enableTelemetry: false,
-    cache: 'no-store',
-    signal: AbortSignal.timeout(5000),
-  });
-
-  await claimCheckTestAttempt(
-    redis,
-    process.env.WAREHOUSE_REDIS_NAMESPACE ?? '',
+  await recordPaymentAttempt(
+    input,
     policy,
     JSON.stringify({ submission: input.submission, methodId: input.claim.methodId }),
   );

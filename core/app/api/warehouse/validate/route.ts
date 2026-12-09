@@ -152,6 +152,14 @@ export async function POST(req: NextRequest) {
 
   const headers = cors(origin || 'null');
   let stage = 'request';
+  let policyResponse:
+    | {
+        version: number;
+        cartId: string;
+        revision: string;
+        singleAttemptPerCart: boolean;
+      }
+    | undefined;
   let submission: z.infer<typeof inputSchema>['submission'];
 
   function rejection<T extends { code: string; message: string }>(status: number, body: T) {
@@ -164,7 +172,7 @@ export async function POST(req: NextRequest) {
       snapshotHash: submission ? testProviderHash(submission) : null,
     });
 
-    return NextResponse.json(body, { status, headers });
+    return NextResponse.json({ ...policyResponse, ...body }, { status, headers });
   }
 
   try {
@@ -182,11 +190,17 @@ export async function POST(req: NextRequest) {
     submission = input.submission;
     stage = 'recovery';
 
-    if (await readSubmissionRecovery(authorization.slice(7), origin, input.cartId, input.revision))
+    const { reviewRequired, ...policy } = await readSubmissionRecovery(
+      authorization.slice(7),
+      origin,
+      input.cartId,
+      input.revision,
+    );
+
+    policyResponse = { version: 1, cartId: input.cartId, revision: input.revision, ...policy };
+
+    if (reviewRequired)
       return rejection(409, {
-        version: 1,
-        cartId: input.cartId,
-        revision: input.revision,
         code: 'SUBMISSION_REVIEW_REQUIRED',
         recovery: { status: 'review_required' },
         message:
@@ -205,6 +219,7 @@ export async function POST(req: NextRequest) {
     );
 
     const scope = {
+      ...policy,
       token: authorization.slice(7),
       origin,
       cartId: input.cartId,
@@ -222,7 +237,7 @@ export async function POST(req: NextRequest) {
     if (usesPaymentContract(req, input)) {
       const payment = await authorizeWarehousePayment(scope, input.payment);
 
-      return NextResponse.json({ ...result, ...payment }, { headers });
+      return NextResponse.json({ ...result, ...policy, ...payment }, { headers });
     }
 
     if (process.env.WAREHOUSE_TEST_PROVIDER_POLICY !== undefined) {
@@ -232,13 +247,13 @@ export async function POST(req: NextRequest) {
         checkClaim: input.checkTest,
       });
 
-      return NextResponse.json({ ...result, ...payment }, { headers });
+      return NextResponse.json({ ...result, ...policy, ...payment }, { headers });
     }
 
     const checkTest = await authorizeCheckTest({ ...scope, claim: input.checkTest });
     const testProvider = await authorizeTestProvider({ ...scope, claim: input.testProvider });
 
-    return NextResponse.json({ ...result, ...checkTest, ...testProvider }, { headers });
+    return NextResponse.json({ ...result, ...policy, ...checkTest, ...testProvider }, { headers });
   } catch (error) {
     let status = 503;
     let code = 'UNAVAILABLE';

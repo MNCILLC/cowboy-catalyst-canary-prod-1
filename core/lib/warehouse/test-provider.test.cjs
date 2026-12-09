@@ -83,6 +83,7 @@ function load(name) {
     if (id === 'zod') return require('zod');
     if (id === '~/client/graphql') return { graphql: require('gql.tada').graphql };
     if (id === '~/client') return { client: { fetch: (request) => channelPage(request) } };
+    if (id === './payment-attempt-server') return load('payment-attempt-server');
     if (id === './api')
       return {
         warehouseApi: async (endpoint) => {
@@ -1489,6 +1490,20 @@ test('method-independent grants deny a removed method, a different method token,
   assert.equal(attempts, 0);
 });
 
+test('disabled single-attempt protection allows two checked submissions without a Redis claim', async () => {
+  deploymentMode = 'development';
+  offlineCheckEnabled = true;
+  setupNormal({ allowLocalCheck: true });
+  const { authorizeWarehousePayment } = load('test-provider-normal-server');
+  const scope = { ...input(), submission: submissionSnapshot(current), singleAttemptPerCart: false };
+  const { paymentAuthorizations } = await authorizeWarehousePayment(scope);
+  const { methodId, gatewayId, token } = paymentAuthorizations[0];
+  const attempt = { methodId, gatewayId, token, usesStoredInstrument: false, shouldSaveInstrument: false };
+  assert.equal((await authorizeWarehousePayment(scope, attempt)).paymentClaimed, true);
+  assert.equal((await authorizeWarehousePayment(scope, attempt)).paymentClaimed, true);
+  await assert.rejects(authorizeWarehousePayment(scope, { ...attempt, token: 'invalid' }));
+  assert.equal(attempts, 0);
+});
 test('two independent normal payment submissions receive one acknowledgement for one Redis claim', async () => {
   deploymentMode = 'development';
   offlineCheckEnabled = true;

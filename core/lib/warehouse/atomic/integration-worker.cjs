@@ -246,7 +246,7 @@ function load(relative) {
     if (id === '~/channels.config') return { getChannelIdFromLocale: () => 37 };
     if (Object.hasOwn(fixtureModules, id)) return fixtureModules[id];
     // These synthetic carts have no previous submission or enabled payment provider.
-    if (id === '~/lib/warehouse/recovery') return { readSubmissionRecovery: async () => false };
+    if (id === '~/lib/warehouse/recovery') return { readSubmissionRecovery: async () => ({ singleAttemptPerCart: true, reviewRequired: false }) };
     if (id === '~/lib/warehouse/check-test-server') return { authorizeCheckTest: async () => ({}) };
     if (id === '~/lib/warehouse/test-provider-server')
       return { authorizeTestProvider: async () => ({}) };
