@@ -23,13 +23,19 @@ function harness(initialValue?: string) {
     'next/headers': {
       cookies: async () => ({
         get: (name: string) => (cookies.has(name) ? { value: cookies.get(name) } : undefined),
-        set: (name: string, value: string, options: { path: string; httpOnly: boolean }) => {
+        set: (
+          name: string,
+          value: string,
+          options: { path: string; httpOnly: boolean; secure: boolean; sameSite: string },
+        ) => {
           assert.equal(
             options.path,
             '/',
             'The refresh flag must apply to every logout destination',
           );
           assert.equal(options.httpOnly, false);
+          assert.equal(options.secure, true);
+          assert.equal(options.sameSite, 'lax');
           cookies.set(name, value);
         },
         delete: (name: string) => cookies.delete(name),
@@ -69,10 +75,13 @@ function harness(initialValue?: string) {
         },
         set cookie(value: string) {
           const [pair] = value.split(';');
-          const [name, content] = pair!.split('=');
+          const [name] = pair!.split('=');
           assert.ok(name);
-          if (value.includes('Max-Age=0')) cookies.delete(name);
-          else cookies.set(name, content ?? '');
+          assert.match(value, /; Secure;/);
+          assert.match(value, /; SameSite=Lax;/);
+          assert.match(value, /; Path=\/;/);
+          assert.match(value, /; Max-Age=0;/);
+          cookies.delete(name);
         },
       },
     });

@@ -11,7 +11,7 @@ import {
 import { sendVisitStartedEvent } from '~/lib/analytics/bigcommerce/data-events';
 import { hasConsentFor } from '~/lib/consent-manager/has-consent-for';
 
-import { ProxyFactory } from './compose-proxies';
+import { preventCookieCaching, type ProxyFactory } from './compose-proxies';
 
 export const withAnalyticsCookies: ProxyFactory = (next) => {
   return async (request, event) => {
@@ -31,7 +31,10 @@ export const withAnalyticsCookies: ProxyFactory = (next) => {
         await deleteVisitIdCookie();
       }
 
-      return next(request, event);
+      return preventCookieCaching(
+        await next(request, event),
+        existingVisitorId != null || existingVisitId != null,
+      );
     }
 
     const isPrefetch = request.headers.get('Next-Router-Prefetch') === '1';
@@ -59,7 +62,7 @@ export const withAnalyticsCookies: ProxyFactory = (next) => {
     // must not start visits: cookies set here aren't visible to the action
     // handler, so the startVisit action would otherwise fire a duplicate event.
 
-    return next(request, event);
+    return preventCookieCaching(await next(request, event), true);
   };
 };
 

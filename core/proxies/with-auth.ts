@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { anonymousSignIn, auth, clearAnonymousSession, getAnonymousSession } from '~/auth';
 
-import { type ProxyFactory } from './compose-proxies';
+import { preventCookieCaching, type ProxyFactory } from './compose-proxies';
 
 // Path matcher for any routes that require authentication
 const protectedPathPattern = new URLPattern({ pathname: `{/:locale}?/(account)/*` });
@@ -35,6 +35,8 @@ function stripSessionCookieExpiry(response: Response): Response {
 
 export const withAuth: ProxyFactory = (next) => {
   return async (request, event) => {
+    let anonymousSessionChanged = false;
+
     const response = await auth(async (req) => {
       const anonymousSession = await getAnonymousSession();
       const isProtectedRoute = protectedPathPattern.test(req.nextUrl.toString().toLowerCase());
@@ -43,11 +45,13 @@ export const withAuth: ProxyFactory = (next) => {
       // Create the anonymous session if it doesn't exist
       if (!req.auth && !anonymousSession) {
         await anonymousSignIn();
+        anonymousSessionChanged = true;
       }
 
       // If the user is authenticated and there is an anonymous session, clear the anonymous session
       if (req.auth && anonymousSession) {
         await clearAnonymousSession();
+        anonymousSessionChanged = true;
       }
 
       if (!req.auth) {
@@ -68,6 +72,16 @@ export const withAuth: ProxyFactory = (next) => {
       return next(req, event);
     })(request, event);
 
-    return response ? stripSessionCookieExpiry(response) : response;
+    if (!response) return response;
+
+    // These route handlers can also set cookies after the proxy has run.
+    const isAuthRedirect = /^\/(?:[^/]+\/)?(?:logout\/?|login\/token\/[^/]+\/?)$/.test(
+      request.nextUrl.pathname,
+    );
+
+    return preventCookieCaching(
+      stripSessionCookieExpiry(response),
+      isAuthRedirect || anonymousSessionChanged,
+    );
   };
 };

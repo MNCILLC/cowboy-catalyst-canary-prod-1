@@ -8,7 +8,8 @@ export async function setForceRefreshCookie() {
   // Every logout must invalidate the client layout, including repeated sign-in/out cycles.
   cookieStore.set(FORCE_REFRESH_COOKIE, 'true', {
     httpOnly: false,
-    secure: false,
+    secure: true,
+    sameSite: 'lax',
     path: '/',
   });
 }
