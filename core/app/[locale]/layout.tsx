@@ -152,6 +152,7 @@ export default async function RootLayout({ params, children }: Props) {
       <html className={clsx(fonts.map((f) => f.variable))} lang={locale}>
         <head>
           <SiteTheme />
+          <meta name="deployment" content="ofo-staging-test-001" />
         </head>
         <body className="flex min-h-screen flex-col">
           <NextIntlClientProvider>
