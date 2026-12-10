@@ -65,6 +65,8 @@ export class GoogleAnalyticsProvider implements AnalyticsProvider {
     script.innerHTML = `
       window['${this.config.dataLayerName}'] = window['${this.config.dataLayerName}'] || [];
       function gtag(){window['${this.config.dataLayerName}'].push(arguments);}
+      // The Google tag can write cookies as soon as it processes the js command.
+      gtag('set', 'cookie_flags', 'SameSite=Lax;Secure');
       gtag('js', new Date());
 
       ${this.config.developerId ? `gtag('set', 'developer_id.${this.config.developerId}', true)` : ''};

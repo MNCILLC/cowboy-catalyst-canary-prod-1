@@ -16,7 +16,7 @@ export const ForceRefresh = () => {
 
     if (shouldRefresh) {
       // Consume the signal before refreshing to prevent a refresh loop.
-      setCookie(FORCE_REFRESH_COOKIE, '', { path: '/', maxAge: 0 });
+      setCookie(FORCE_REFRESH_COOKIE, '', { path: '/', maxAge: 0, secure: true, sameSite: 'Lax' });
       router.refresh();
     }
   }, [pathname, searchParams, router]);

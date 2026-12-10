@@ -24,12 +24,8 @@ export const routing = defineRouting({
   locales,
   defaultLocale: rootLocale ?? defaultLocale,
   localePrefix,
-  // configure `NEXT_LOCALE` cookie to work inside of the Makeswift Builder's canvas
-  localeCookie: {
-    partitioned: true,
-    secure: true,
-    sameSite: 'none',
-  },
+  // The storefront serves English only. Neither navigation nor the proxy needs a locale cookie.
+  localeCookie: false,
 });
 
 // Lightweight wrappers around Next.js' navigation APIs
