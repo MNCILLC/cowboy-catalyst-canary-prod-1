@@ -3,6 +3,19 @@ import { getTranslations } from '~/tests/lib/i18n';
 
 test.use({ reuseCustomerSession: false });
 
+test.describe('Native login form', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('keeps credentials in the POST body before hydration', async ({ page }) => {
+    await page.goto('/login');
+
+    const form = page.locator('form').filter({ has: page.locator('input[type="password"]') });
+
+    await expect(form).toHaveAttribute('method', /^post$/i);
+    expect(await form.getAttribute('action')).toBeNull();
+  });
+});
+
 test('Login and logout flows work as expected', async ({ page, customer }) => {
   const t = await getTranslations();
 
