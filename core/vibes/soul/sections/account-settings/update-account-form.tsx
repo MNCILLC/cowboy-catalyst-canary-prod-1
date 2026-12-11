@@ -111,6 +111,13 @@ export function UpdateAccountForm({
     constraint: getZodConstraint(schema),
     shouldValidate: 'onBlur',
     shouldRevalidate: 'onInput',
+    onSubmit(event, { formData }) {
+      event.preventDefault();
+      startTransition(() => {
+        formAction(formData);
+        setOptimisticState(formData);
+      });
+    },
     onValidate({ formData }) {
       return parseWithZodTranslatedErrors(formData, {
         schema,
@@ -127,16 +134,7 @@ export function UpdateAccountForm({
 
   return (
     <FormProvider context={form.context}>
-      <form
-        {...getFormProps(form)}
-        action={(formData) => {
-          startTransition(() => {
-            formAction(formData);
-            setOptimisticState(formData);
-          });
-        }}
-        className="space-y-5"
-      >
+      <form {...getFormProps(form)} className="space-y-5" method="post">
         <div className="flex gap-5">
           <Input
             {...getInputProps(fields.firstName, { type: 'text' })}
