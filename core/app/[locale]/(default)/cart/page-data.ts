@@ -183,6 +183,7 @@ const ShippingInfoFragment = graphql(`
     shippingConsignments {
       entityId
       availableShippingOptions {
+        type
         cost {
           value
         }
@@ -191,6 +192,7 @@ const ShippingInfoFragment = graphql(`
         isRecommended
       }
       selectedShippingOption {
+        type
         entityId
         description
         cost {
@@ -254,6 +256,13 @@ const CartPageQuery = graphql(
         cart(entityId: $cartId) {
           entityId
           version
+          metafields(namespace: "bc_storefront", keys: ["residential_delivery"], first: 1) {
+            edges {
+              node {
+                value
+              }
+            }
+          }
           currencyCode
           isTaxIncluded
           discountedAmount {
@@ -276,6 +285,12 @@ const CartPageQuery = graphql(
           entityId
           subtotal {
             ...MoneyFieldsFragment
+          }
+          fees {
+            source
+            cost {
+              value
+            }
           }
           grandTotal {
             ...MoneyFieldsFragment

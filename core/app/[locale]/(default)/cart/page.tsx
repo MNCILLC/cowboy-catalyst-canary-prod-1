@@ -19,6 +19,12 @@ import { getMakeswiftPageMetadata } from '~/lib/makeswift';
 import { Slot } from '~/lib/makeswift/slot';
 import { loadShippingOriginDetails } from '~/lib/map-section/actions';
 import { getPickupBillingState, pickupCheckoutEnabled } from '~/lib/pickup-checkout/server';
+import {
+  estimatedCartTotal,
+  isWarehousePickup,
+  savedPrice,
+} from '~/lib/residential-delivery/policy';
+import { deliveryPrice } from '~/lib/residential-delivery/server';
 import { exists } from '~/lib/utils';
 import { requiresPricingLogin } from '~/lib/wholesale-pricing';
 
@@ -27,6 +33,7 @@ import { updateFulfillment } from './_actions/update-fulfillment';
 import { updateGiftCertificate } from './_actions/update-gift-certificate';
 import { updateLineItem } from './_actions/update-line-item';
 import { updatePickupBilling } from './_actions/update-pickup-billing';
+import { updateResidential } from './_actions/update-residential';
 import { updateShippingInfo } from './_actions/update-shipping-info';
 import { CartViewed } from './_components/cart-viewed';
 import { CheckoutPreconnect } from './_components/checkout-preconnect';
@@ -126,7 +133,15 @@ export default async function Cart({ params }: Props) {
   }
 
   const taxIncluded = cart.isTaxIncluded;
-  const useFreightCart = (await freightCartEnabled()) && cart.lineItems.physicalItems.length > 0;
+  const physical = cart.lineItems.physicalItems.length > 0;
+  const setting = physical ? await deliveryPrice().catch(() => undefined) : null;
+  const residentialPrice = cart.currencyCode === 'USD' ? setting : null;
+  const useFreightCart = setting === null && physical && (await freightCartEnabled());
+  const pickupSelected = checkout?.shippingConsignments?.some((item) =>
+    isWarehousePickup(item.selectedShippingOption?.type),
+  );
+  const previous =
+    residentialPrice && !pickupSelected ? savedPrice(cart.metafields.edges?.[0]?.node.value) : 0;
   const usePickup = useFreightCart && (await pickupCheckoutEnabled());
   const [freightState, shippingOrigin, pickupBilling] = await Promise.all([
     useFreightCart ? getCartShippingState(cartId) : undefined,
@@ -308,6 +323,16 @@ export default async function Cart({ params }: Props) {
 
   const checkoutUrl = data.site.settings?.url.checkoutUrl;
   const freeShippingAmountRemaining = getFreeShippingAmountRemaining(checkout?.subtotal?.value);
+  const estimate = (price?: number) =>
+    estimatedCartTotal(
+      (checkout?.grandTotal?.value ?? 0) -
+        (useFreightCart ? (checkout?.shippingCostTotal?.value ?? 0) : 0),
+      checkout?.fees ?? [],
+      price,
+    );
+  const money = (value: number) =>
+    format.number(value, { style: 'currency', currency: cart.currencyCode });
+  const quoteMessage = SHOW_SHIPPING_QUOTE_MESSAGE ? SHIPPING_QUOTE_MESSAGE : undefined;
   const taxSubtitle =
     taxIncluded && checkout?.taxTotal
       ? t('CheckoutSummary.totalIncludesTax', {
@@ -330,19 +355,8 @@ export default async function Cart({ params }: Props) {
             lineItems: formattedLineItems,
             subtotal: checkout?.subtotal?.value ?? 0,
             currencyCode: cart.currencyCode,
-            // A previous hosted-checkout visit may have left a selected rate.
-            // The cart now estimates before shipping, regardless of that stale rate.
-            total: format.number(
-              Math.max(
-                0,
-                (checkout?.grandTotal?.value ?? 0) -
-                  (useFreightCart ? (checkout?.shippingCostTotal?.value ?? 0) : 0),
-              ),
-              {
-                style: 'currency',
-                currency: cart.currencyCode,
-              },
-            ),
+            // Preserve the actual checkout total when we cannot check store settings.
+            total: money(setting === undefined ? (checkout?.grandTotal?.value ?? 0) : estimate()),
             totalLabel: useFreightCart ? 'Estimated total' : t('CheckoutSummary.total'),
             totalSubtitle: useFreightCart
               ? 'Shipping and applicable taxes are confirmed at checkout.'
@@ -394,8 +408,16 @@ export default async function Cart({ params }: Props) {
           checkoutAction={CHECKOUT_URL}
           checkoutAuthenticationRequired={isCheckoutAuthenticationRequired}
           checkoutLabel={t('proceedToCheckout')}
-          checkoutMessage={SHOW_SHIPPING_QUOTE_MESSAGE ? SHIPPING_QUOTE_MESSAGE : undefined}
-          checkoutMessageTitle={SHOW_SHIPPING_QUOTE_MESSAGE ? 'Shipping Quotes Note' : undefined}
+          checkoutMessage={
+            setting === undefined
+              ? 'Unable to verify delivery options. Reload the cart before checkout.'
+              : quoteMessage
+          }
+          checkoutMessageTitle={
+            setting !== undefined && SHOW_SHIPPING_QUOTE_MESSAGE
+              ? 'Shipping Quotes Note'
+              : undefined
+          }
           couponCode={{
             action: updateCouponCode,
             couponCodes: checkout?.coupons.map((coupon) => coupon.code) ?? [],
@@ -457,6 +479,17 @@ export default async function Cart({ params }: Props) {
             <LoyaltyCart currency={cart.currencyCode} subtotal={checkout?.subtotal?.value ?? 0} />
           }
           minimumOrderSubtotal={getMinimumOrderSubtotal()}
+          residentialDelivery={
+            residentialPrice && !pickupSelected
+              ? {
+                  amount: money(residentialPrice),
+                  total: money(estimate(residentialPrice)),
+                  checked: previous > 0,
+                  confirm: previous > 0 && previous !== residentialPrice,
+                  saveAction: updateResidential.bind(null, cartId, residentialPrice),
+                }
+              : undefined
+          }
           shipping={{
             action: updateShippingInfo,
             countries,

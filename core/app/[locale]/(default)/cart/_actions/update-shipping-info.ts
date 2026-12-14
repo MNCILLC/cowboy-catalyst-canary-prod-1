@@ -7,6 +7,8 @@ import { getTranslations } from 'next-intl/server';
 import { shippingActionFormDataSchema } from '@/vibes/soul/sections/cart/schema';
 import { ShippingFormState } from '@/vibes/soul/sections/cart/shipping-form';
 import { getCartId } from '~/lib/cart';
+import { isWarehousePickup, residentialSource } from '~/lib/residential-delivery/policy';
+import { saveResidential } from '~/lib/residential-delivery/server';
 
 import { getCart } from '../page-data';
 
@@ -15,6 +17,17 @@ import {
   addCheckoutShippingConsignments,
   updateCheckoutShippingConsignment,
 } from './add-shipping-info';
+
+function shouldClearDelivery(
+  method: string | undefined,
+  fieldCount: number | undefined,
+  fees: Array<{ source: string }>,
+) {
+  return (
+    isWarehousePickup(method) &&
+    (fieldCount || fees.some((fee) => fee.source === residentialSource))
+  );
+}
 
 export const updateShippingInfo = async (
   prevState: Awaited<ShippingFormState>,
@@ -135,11 +148,22 @@ export const updateShippingInfo = async (
           };
         }
 
+        const optionId = submission.value.shippingOption;
+        const method = shippingConsignment.availableShippingOptions?.find(
+          (option) => option.entityId === optionId,
+        );
+
         await addShippingCost({
           checkoutEntityId,
           consignmentEntityId: shippingConsignment.entityId,
-          shippingOptionEntityId: submission.value.shippingOption,
+          shippingOptionEntityId: optionId,
         });
+
+        if (
+          shouldClearDelivery(method?.type, cart.site.cart.metafields.edges?.length, checkout.fees)
+        ) {
+          await saveResidential(cartId, false, 0);
+        }
       } catch (error) {
         // eslint-disable-next-line no-console
         console.error(error);

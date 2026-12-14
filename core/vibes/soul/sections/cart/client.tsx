@@ -34,6 +34,7 @@ import { Link } from '~/components/link';
 import { CouponCodeForm, CouponCodeFormState } from './coupon-code-form';
 import { FreeShippingAlert } from './free-shipping-alert';
 import { Fulfillment, type FulfillmentProps, type FulfillmentStatus } from './fulfillment';
+import { type ResidentialProps, useResidentialDelivery } from './residential-delivery';
 import { ShippingForm, ShippingFormState } from './shipping-form';
 
 import { CartEmptyState } from '.';
@@ -185,6 +186,7 @@ export interface CartProps<LineItem extends CartLineItem> {
   couponCode?: CouponCode;
   giftCertificate?: GiftCertificate;
   shipping?: Shipping;
+  residentialDelivery?: ResidentialProps;
   fulfillment?: FulfillmentProps;
   lineItemActionPendingLabel?: string;
   minimumOrderSubtotal: number;
@@ -251,9 +253,11 @@ export function CartClient<LineItem extends CartLineItem>({
   summaryTitle,
   loyalty,
   shipping,
+  residentialDelivery,
   fulfillment,
 }: CartProps<LineItem>) {
   const events = useEvents();
+  const residential = useResidentialDelivery(residentialDelivery);
   const [fulfillmentStatus, setFulfillmentStatus] = useState<FulfillmentStatus>({
     selected: Boolean(fulfillment?.initial.preferences),
     ready:
@@ -546,6 +550,7 @@ export function CartClient<LineItem extends CartLineItem>({
               ) : (
                 shipping && <ShippingForm {...shipping} />
               )}
+              {residential.control}
             </div>
             {couponCode && (
               <CouponCodeForm
@@ -575,7 +580,7 @@ export function CartClient<LineItem extends CartLineItem>({
                 {isCartMutationPending ? (
                   <Skeleton.Text characterCount={8} className="animate-pulse rounded-md" />
                 ) : (
-                  <dd>{cart.total}</dd>
+                  <dd>{residential.total ?? cart.total}</dd>
                 )}
               </div>
               {cart.totalSubtitle != null && (
@@ -669,11 +674,14 @@ export function CartClient<LineItem extends CartLineItem>({
             action={checkoutAction}
             className="mt-4 w-full"
             disabled={
+              residential.blocked ||
               fulfillmentBlocked ||
               !minimumOrderMet ||
               (checkoutAuthenticationRequired && !isAuthenticated)
             }
-            isCartUpdatePending={isCartMutationPending || fulfillmentStatus.pending}
+            isCartUpdatePending={
+              isCartMutationPending || residential.pending || fulfillmentStatus.pending
+            }
           >
             {checkoutLabel}
             <ArrowRight size={20} strokeWidth={1} />
