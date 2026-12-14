@@ -7,29 +7,26 @@ import { client } from '~/client';
 import { graphql } from '~/client/graphql';
 import { TAGS } from '~/client/tags';
 
-const AddCheckoutShippingConsignmentsMutation = graphql(`
-  mutation AddCheckoutShippingConsignments($input: AddCheckoutShippingConsignmentsInput!) {
-    checkout {
-      addCheckoutShippingConsignments(input: $input) {
-        checkout {
-          entityId
-          shippingConsignments {
-            availableShippingOptions {
-              cost {
-                value
-              }
-              description
-              entityId
-            }
+import { ShippingInfoFragment } from '../page-data';
+
+const AddCheckoutShippingConsignmentsMutation = graphql(
+  `
+    mutation AddCheckoutShippingConsignments($input: AddCheckoutShippingConsignmentsInput!) {
+      checkout {
+        addCheckoutShippingConsignments(input: $input) {
+          checkout {
+            ...ShippingInfoFragment
           }
         }
       }
     }
-  }
-`);
+  `,
+  [ShippingInfoFragment],
+);
 
 interface AddProps {
   checkoutEntityId: string;
+  version?: number;
   address: {
     countryCode: string;
     city?: string;
@@ -41,6 +38,7 @@ interface AddProps {
 
 export const addCheckoutShippingConsignments = async ({
   checkoutEntityId,
+  version,
   address,
   lineItems,
 }: AddProps) => {
@@ -51,6 +49,7 @@ export const addCheckoutShippingConsignments = async ({
     variables: {
       input: {
         checkoutEntityId,
+        version,
         data: {
           consignments: [
             {

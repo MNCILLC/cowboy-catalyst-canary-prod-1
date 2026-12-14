@@ -141,6 +141,7 @@ interface Address {
 }
 
 interface Shipping {
+  initializeAction?: () => Promise<void>;
   action: Action<ShippingFormState, FormData>;
   countries?: Country[];
   states?: States[];
@@ -202,6 +203,26 @@ const defaultEmptyState = {
 
 type PendingLineItemIntent = { intent: 'update'; quantity: number } | { intent: 'delete' };
 
+// Run once on the actual cart visit, never on a prefetched route. Keep the
+// form unmounted until its initial action state can use the refreshed quote.
+function useInitialShipping(action?: () => Promise<void>) {
+  const initialAction = useRef(action);
+  const [pending, setPending] = useState(Boolean(action));
+
+  useEffect(() => {
+    const initialize = initialAction.current;
+
+    if (!initialize) return;
+    initialAction.current = undefined;
+
+    const finish = () => setPending(false);
+
+    void initialize().then(finish, finish);
+  }, []);
+
+  return pending;
+}
+
 /**
  * This component supports various CSS variables for theming. Here's a comprehensive list, along
  * with their default values:
@@ -258,6 +279,7 @@ export function CartClient<LineItem extends CartLineItem>({
 }: CartProps<LineItem>) {
   const events = useEvents();
   const residential = useResidentialDelivery(residentialDelivery);
+  const initializingShipping = useInitialShipping(shipping?.initializeAction);
   const [fulfillmentStatus, setFulfillmentStatus] = useState<FulfillmentStatus>({
     selected: Boolean(fulfillment?.initial.preferences),
     ready:
@@ -548,7 +570,22 @@ export function CartClient<LineItem extends CartLineItem>({
               {fulfillment ? (
                 <Fulfillment {...fulfillment} onStatus={setFulfillmentStatus} />
               ) : (
-                shipping && <ShippingForm {...shipping} />
+                shipping &&
+                (initializingShipping ? (
+                  <div className="flex justify-between py-4" role="status">
+                    <span>{shipping.shippingLabel}</span>
+                    <Skeleton.Text characterCount={8} className="animate-pulse rounded-md" />
+                  </div>
+                ) : (
+                  <ShippingForm
+                    key={
+                      residentialDelivery
+                        ? JSON.stringify([shipping.shippingOption, shipping.shippingOptions])
+                        : undefined
+                    }
+                    {...shipping}
+                  />
+                ))
               )}
               {residential.control}
             </div>
@@ -577,7 +614,7 @@ export function CartClient<LineItem extends CartLineItem>({
             <div className="border-t border-[var(--cart-border,hsl(var(--contrast-100)))] py-6">
               <div className="flex justify-between text-xl font-bold">
                 <dt>{cart.totalLabel ?? 'Total'}</dt>
-                {isCartMutationPending ? (
+                {isCartMutationPending || initializingShipping ? (
                   <Skeleton.Text characterCount={8} className="animate-pulse rounded-md" />
                 ) : (
                   <dd>{residential.total ?? cart.total}</dd>
@@ -674,6 +711,7 @@ export function CartClient<LineItem extends CartLineItem>({
             action={checkoutAction}
             className="mt-4 w-full"
             disabled={
+              initializingShipping ||
               residential.blocked ||
               fulfillmentBlocked ||
               !minimumOrderMet ||

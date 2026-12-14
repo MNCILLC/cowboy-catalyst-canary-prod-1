@@ -21,12 +21,14 @@ const SelectCheckoutShippingOptionMutation = graphql(`
 
 interface Props {
   checkoutEntityId: string;
+  version?: number;
   consignmentEntityId: string;
   shippingOptionEntityId: string;
 }
 
 export const addShippingCost = async ({
   checkoutEntityId,
+  version,
   consignmentEntityId,
   shippingOptionEntityId,
 }: Props) => {
@@ -37,6 +39,7 @@ export const addShippingCost = async ({
     variables: {
       input: {
         checkoutEntityId,
+        version,
         consignmentEntityId,
         data: {
           shippingOptionEntityId,

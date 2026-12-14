@@ -28,6 +28,7 @@ import { deliveryPrice } from '~/lib/residential-delivery/server';
 import { exists } from '~/lib/utils';
 import { requiresPricingLogin } from '~/lib/wholesale-pricing';
 
+import { defaultShipping } from './_actions/default-shipping';
 import { updateCouponCode } from './_actions/update-coupon-code';
 import { updateFulfillment } from './_actions/update-fulfillment';
 import { updateGiftCertificate } from './_actions/update-gift-certificate';
@@ -332,6 +333,15 @@ export default async function Cart({ params }: Props) {
     );
   const money = (value: number) =>
     format.number(value, { style: 'currency', currency: cart.currencyCode });
+  const shippingOptions = shippingConsignment?.availableShippingOptions?.map((option) => ({
+    label: option.description,
+    value: option.entityId,
+    price: money(residentialPrice ? option.costAfterDiscount.value : option.cost.value),
+  }));
+  const selectedShippingOption = shippingConsignment?.selectedShippingOption;
+  const selectedQuote = residentialPrice
+    ? shippingOptions?.find((option) => option.value === selectedShippingOption?.entityId)
+    : undefined;
   const quoteMessage = SHOW_SHIPPING_QUOTE_MESSAGE ? SHIPPING_QUOTE_MESSAGE : undefined;
   const taxSubtitle =
     taxIncluded && checkout?.taxTotal
@@ -492,6 +502,13 @@ export default async function Cart({ params }: Props) {
           }
           shipping={{
             action: updateShippingInfo,
+            initializeAction:
+              residentialPrice &&
+              checkout &&
+              !selectedShippingOption &&
+              (checkout.shippingConsignments?.length ?? 0) <= 1
+                ? defaultShipping.bind(null, cartId)
+                : undefined,
             countries,
             states: statesOrProvinces,
             address: shippingConsignment?.address
@@ -511,24 +528,12 @@ export default async function Cart({ params }: Props) {
                       : undefined,
                 }
               : undefined,
-            shippingOptions: shippingConsignment?.availableShippingOptions
-              ? shippingConsignment.availableShippingOptions.map((option) => ({
-                  label: option.description,
-                  value: option.entityId,
-                  price: format.number(option.cost.value, {
-                    style: 'currency',
-                    currency: checkout?.cart?.currencyCode,
-                  }),
-                }))
-              : undefined,
-            shippingOption: shippingConsignment?.selectedShippingOption
+            shippingOptions,
+            shippingOption: selectedShippingOption
               ? {
-                  value: shippingConsignment.selectedShippingOption.entityId,
-                  label: shippingConsignment.selectedShippingOption.description,
-                  price: format.number(shippingConsignment.selectedShippingOption.cost.value, {
-                    style: 'currency',
-                    currency: checkout?.cart?.currencyCode,
-                  }),
+                  value: selectedShippingOption.entityId,
+                  label: selectedShippingOption.description,
+                  price: selectedQuote?.price ?? money(selectedShippingOption.cost.value),
                 }
               : undefined,
             showShippingForm,

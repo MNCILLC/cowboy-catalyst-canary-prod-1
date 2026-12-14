@@ -21,6 +21,25 @@ export function isWarehousePickup(method?: string) {
   return method?.toLowerCase().endsWith('pickupinstore') ?? false;
 }
 
+interface ShippingRate {
+  entityId: string;
+  type: string;
+  costAfterDiscount: { value: number };
+}
+
+// Only select OFO delivery methods actually returned for this checkout.
+// Pickup is also zero dollars and must never win a price comparison.
+export function defaultShippingRate(options: ShippingRate[]) {
+  const delivery = options.filter((option) => !isWarehousePickup(option.type));
+  const free = delivery.find(
+    (option) =>
+      option.type.toLowerCase().endsWith('freeshipping') && option.costAfterDiscount.value === 0,
+  );
+  const flat = delivery.find((option) => /(perorder|flatrate)$/i.test(option.type));
+
+  return free ?? flat;
+}
+
 export function savedPrice(value?: string) {
   if (!value) return 0;
 

@@ -177,13 +177,17 @@ const MoneyFieldsFragment = graphql(`
   }
 `);
 
-const ShippingInfoFragment = graphql(`
+export const ShippingInfoFragment = graphql(`
   fragment ShippingInfoFragment on Checkout {
     entityId
+    version
     shippingConsignments {
       entityId
       availableShippingOptions {
         type
+        costAfterDiscount {
+          value
+        }
         cost {
           value
         }

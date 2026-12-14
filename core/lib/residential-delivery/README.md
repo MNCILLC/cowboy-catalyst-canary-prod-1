@@ -6,6 +6,12 @@ Omit the key or set it to `false` to disable it. The optional store metafield
 `ofo.residential_delivery_fee` accepts a positive USD amount with up to two
 decimal places. Missing or invalid amounts default to $150.
 
+On first opening a physical cart with no chosen method, the storefront
+uses an existing destination or the store's sole shipping country to request
+an estimate. It selects eligible free shipping first, then flat rate. A saved
+method always wins. Without an eligible quote the normal estimator remains
+available. No ZIP code is assumed and residential delivery remains opt-in.
+
 The standard shipping estimator remains available. Native warehouse pickup
 clears the choice. Fixed and free shipping both retain the fee. While enabled,
 the cart and checkout bypass Freight fulfillment and pickup preparation.
