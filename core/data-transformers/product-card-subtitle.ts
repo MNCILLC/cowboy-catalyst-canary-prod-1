@@ -1,11 +1,13 @@
 import { removeEdgesAndNodes } from '@bigcommerce/catalyst-client';
 import { ResultOf } from 'gql.tada';
 
-import { ProductCardFragment } from '~/components/product-card/fragment';
+import { ProductPackingFragment } from '~/client/fragments/product-packing';
 
-type CardProduct = Pick<ResultOf<typeof ProductCardFragment>, 'brand' | 'packingFields'>;
+type SubtitleProduct = ResultOf<typeof ProductPackingFragment> & {
+  brand: { name: string } | null;
+};
 
-export function getProductCardSubtitle(product: CardProduct) {
+export function getProductCardSubtitle(product: SubtitleProduct) {
   const brand = product.brand?.name.trim();
   const packing = removeEdgesAndNodes(product.packingFields).at(0)?.value.trim();
 

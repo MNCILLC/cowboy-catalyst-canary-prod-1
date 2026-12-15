@@ -18,6 +18,7 @@ import { PageSocialSharing } from '~/components/social-sharing';
 import { WholesalePricingAlert } from '~/components/wholesale-pricing-alert';
 import { rewriteWysiwygContentUrls } from '~/data-transformers/html-content-transformer';
 import { hasZeroPrice, pricesTransformer } from '~/data-transformers/prices-transformer';
+import { getProductCardSubtitle } from '~/data-transformers/product-card-subtitle';
 import { productCardTransformer } from '~/data-transformers/product-card-transformer';
 import { productOptionsTransformer } from '~/data-transformers/product-options-transformer';
 import { showComparisonTransformer } from '~/data-transformers/show-comparison-transformer';
@@ -422,7 +423,9 @@ export default async function Product({ params, searchParams }: Props) {
   const streamableSpecifications = Streamable.from(async () => {
     const product = await streamableProduct;
 
-    const customFields = removeEdgesAndNodes(product.customFields);
+    const customFields = removeEdgesAndNodes(product.customFields).filter(
+      (field) => field.name.trim().toLowerCase() !== 'packing',
+    );
     const weightValue = product.weight?.value;
     const hasWeight =
       weightValue != null && String(weightValue).trim() !== '' && Number(weightValue) !== 0;
@@ -676,7 +679,6 @@ export default async function Product({ params, searchParams }: Props) {
             id: baseProduct.entityId.toString(),
             isProUseOnly: isProUseProduct(baseProduct),
             title: baseProduct.name,
-            packing: removeEdgesAndNodes(baseProduct.packingFields).at(0)?.value.trim(),
             description: (
               <div
                 dangerouslySetInnerHTML={{
@@ -690,7 +692,7 @@ export default async function Product({ params, searchParams }: Props) {
             reviewsEnabled,
             showRating,
             numberOfReviews: baseProduct.reviewSummary.numberOfReviews,
-            subtitle: baseProduct.brand?.name,
+            subtitle: getProductCardSubtitle(baseProduct),
             rating: baseProduct.reviewSummary.averageRating,
             accordions: streameableAccordions,
             minQuantity: streamableMinQuantity,

@@ -36,7 +36,6 @@ interface ProductDetailProduct {
   isProUseOnly?: boolean;
   id: string;
   title: string;
-  packing?: string;
   href: string;
   images: Streamable<{
     images: Array<{ src: string; alt: string }>;
@@ -191,11 +190,6 @@ export function ProductDetail<F extends Field>({
                   <h1 className="mb-3 mt-2 font-[family-name:var(--product-detail-title-font-family,var(--font-family-heading))] text-2xl font-medium leading-none @xl:mb-4 @xl:text-3xl @4xl:text-4xl">
                     {product.title}
                   </h1>
-                  {Boolean(product.packing) && (
-                    <p className="mb-3 text-sm @xl:mb-4 @xl:text-base">
-                      <span className="font-semibold">Packing:</span> {product.packing}
-                    </p>
-                  )}
                   {product.isProUseOnly && <ProUseProductBadge />}
                   {product.reviewsEnabled && (
                     <div className="group/product-rating">
