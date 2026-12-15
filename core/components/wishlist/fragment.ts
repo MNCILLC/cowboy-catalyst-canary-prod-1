@@ -1,6 +1,7 @@
 import { PaginationFragment } from '~/client/fragments/pagination';
 import { PricingFragment } from '~/client/fragments/pricing';
 import { ProUseProductFragment } from '~/client/fragments/pro-use';
+import { ProductPackingFragment } from '~/client/fragments/product-packing';
 import { graphql } from '~/client/graphql';
 import { ShowCrateProductCardFragment } from '~/components/product-card/show-crate-fragment';
 
@@ -30,12 +31,13 @@ export const WishlistItemProductFragment = graphql(
       availabilityV2 {
         status
       }
+      ...ProductPackingFragment
       ...ProUseProductFragment
       ...ShowCrateProductCardFragment
       ...PricingFragment
     }
   `,
-  [ProUseProductFragment, PricingFragment, ShowCrateProductCardFragment],
+  [ProUseProductFragment, PricingFragment, ShowCrateProductCardFragment, ProductPackingFragment],
 );
 
 export const WishlistItemFragment = graphql(

@@ -4,6 +4,7 @@ import { string, z } from 'zod';
 
 import { Product } from '@/vibes/soul/primitives/product-card';
 import { hasZeroPrice, pricesTransformer } from '~/data-transformers/prices-transformer';
+import { getProductCardSubtitle } from '~/data-transformers/product-card-subtitle';
 import {
   isShowCrateProduct,
   showCrateProductTransformer,
@@ -29,6 +30,9 @@ const PricesSchema = z.object({
 
 export const BcProductSchema = z.object({
   pricingRequiresLogin: z.boolean().optional(),
+  packingFields: z.object({
+    edges: z.array(z.object({ node: z.object({ value: z.string() }) })).nullable(),
+  }),
   proUseMetafields: z
     .object({
       edges: z.array(z.object({ node: z.object({ value: z.string() }) })).nullable(),
@@ -115,7 +119,7 @@ export function useBcProductToVibesProduct(
 
   return useCallback(
     (product) => {
-      const { entityId, name, defaultImage, brand, path } = product;
+      const { entityId, name, defaultImage, path } = product;
       const includeStockLevel =
         showStockLevel ||
         (isShowCrateProduct(product) &&
@@ -147,7 +151,7 @@ export function useBcProductToVibesProduct(
           href: path,
           image: defaultImage ? { src: defaultImage.url, alt: defaultImage.altText } : undefined,
           price,
-          subtitle: brand?.name,
+          subtitle: getProductCardSubtitle(product),
           stockDisplayData: includeStockLevel ? product.stockDisplayData : undefined,
           useEnhancedStockDisplay: includeStockLevel && product.useEnhancedStockDisplay,
         },

@@ -17,6 +17,7 @@ import { requiresPricingLogin } from '~/lib/wholesale-pricing';
 import { hideWholesaleCardPrices } from '~/lib/wholesale-pricing-policy';
 
 import { hasZeroPrice, pricesTransformer, TaxDisplay } from './prices-transformer';
+import { getProductCardSubtitle } from './product-card-subtitle';
 import { isShowCrateProduct, showCrateProductTransformer } from './show-crate-product-transformer';
 
 interface ProductCardStockDisplay {
@@ -64,32 +65,21 @@ const getInventoryMessage = (
 export const getProductCardAttributes = (
   product: ResultOf<typeof ProductCardFragment | typeof WishlistItemProductFragment>,
   filters?: ProductAttributeFilter[],
-) => {
-  const packing =
-    'packingFields' in product
-      ? removeEdgesAndNodes(product.packingFields).at(0)?.value.trim()
-      : undefined;
-
-  return [
-    ...(packing
-      ? [{ key: 'packing', label: 'Packing', values: [{ value: packing, label: packing }] }]
-      : []),
-    ...getProductAttributes(
-      'attributeMetafields' in product ? removeEdgesAndNodes(product.attributeMetafields) : [],
-      productFilterDefinitions.map(
-        ({ productKey }) =>
-          filters?.find(({ paramName }) => paramName === `mf_${productKey}`) ?? {
-            paramName: `mf_${productKey}`,
-            label:
-              productKey === 'spreads'
-                ? 'Firing Angles'
-                : productKey.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase()),
-            options: [],
-          },
-      ),
+) =>
+  getProductAttributes(
+    'attributeMetafields' in product ? removeEdgesAndNodes(product.attributeMetafields) : [],
+    productFilterDefinitions.map(
+      ({ productKey }) =>
+        filters?.find(({ paramName }) => paramName === `mf_${productKey}`) ?? {
+          paramName: `mf_${productKey}`,
+          label:
+            productKey === 'spreads'
+              ? 'Firing Angles'
+              : productKey.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase()),
+          options: [],
+        },
     ),
-  ];
-};
+  );
 
 const productCardAttributeVariants = (
   product: ResultOf<typeof ProductCardFragment | typeof WishlistItemProductFragment>,
@@ -155,7 +145,7 @@ export const singleProductCardTransformer = async (
         isShowCrateProduct(product) && hasZeroPrice(product)
           ? undefined
           : pricesTransformer(product, format, taxDisplay),
-      subtitle: product.brand?.name ?? undefined,
+      subtitle: getProductCardSubtitle(product),
       rating: product.reviewSummary.averageRating,
       numberOfReviews: product.reviewSummary.numberOfReviews,
       useEnhancedStockDisplay: process.env.ENABLE_ENHANCED_STOCK_DISPLAY === 'true',

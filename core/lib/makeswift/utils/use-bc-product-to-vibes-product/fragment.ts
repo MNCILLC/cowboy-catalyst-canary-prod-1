@@ -1,5 +1,6 @@
 import { PricingFragment } from '~/client/fragments/pricing';
 import { ProUseProductFragment } from '~/client/fragments/pro-use';
+import { ProductPackingFragment } from '~/client/fragments/product-packing';
 import { graphql } from '~/client/graphql';
 import { ShowCrateProductCardFragment } from '~/components/product-card/show-crate-fragment';
 
@@ -37,10 +38,11 @@ export const MakeswiftProductFragment = graphql(
         numberOfReviews
         averageRating
       }
+      ...ProductPackingFragment
       ...ProUseProductFragment
       ...ShowCrateProductCardFragment
       ...PricingFragment
     }
   `,
-  [ProUseProductFragment, PricingFragment, ShowCrateProductCardFragment],
+  [ProUseProductFragment, PricingFragment, ShowCrateProductCardFragment, ProductPackingFragment],
 );
