@@ -1,6 +1,7 @@
 import { PricingFragment } from '~/client/fragments/pricing';
 import { ProUseProductFragment } from '~/client/fragments/pro-use';
 import { ProductAttributesFragment } from '~/client/fragments/product-attributes';
+import { ProductPackingFragment } from '~/client/fragments/product-packing';
 import { graphql } from '~/client/graphql';
 import { ShowCrateProductCardFragment } from '~/components/product-card/show-crate-fragment';
 
@@ -22,13 +23,7 @@ export const ProductCardFragment = graphql(
         }
       }
       ...ProductAttributesFragment
-      packingFields: customFields(names: ["packing", "Packing", "PACKING"], first: 1) {
-        edges {
-          node {
-            value
-          }
-        }
-      }
+      ...ProductPackingFragment
       defaultImage {
         altText
         url: urlTemplate(lossy: true)
@@ -97,5 +92,11 @@ export const ProductCardFragment = graphql(
       ...PricingFragment
     }
   `,
-  [ProUseProductFragment, PricingFragment, ShowCrateProductCardFragment, ProductAttributesFragment],
+  [
+    ProUseProductFragment,
+    PricingFragment,
+    ShowCrateProductCardFragment,
+    ProductAttributesFragment,
+    ProductPackingFragment,
+  ],
 );

@@ -676,6 +676,7 @@ export default async function Product({ params, searchParams }: Props) {
             id: baseProduct.entityId.toString(),
             isProUseOnly: isProUseProduct(baseProduct),
             title: baseProduct.name,
+            packing: removeEdgesAndNodes(baseProduct.packingFields).at(0)?.value.trim(),
             description: (
               <div
                 dangerouslySetInnerHTML={{

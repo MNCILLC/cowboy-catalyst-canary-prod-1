@@ -5,6 +5,7 @@ import { client } from '~/client';
 import { PricingFragment } from '~/client/fragments/pricing';
 import { ProUseProductFragment } from '~/client/fragments/pro-use';
 import { ProductAttributesFragment } from '~/client/fragments/product-attributes';
+import { ProductPackingFragment } from '~/client/fragments/product-packing';
 import { graphql, VariablesOf } from '~/client/graphql';
 import { revalidate } from '~/client/revalidate-target';
 import { FeaturedProductsCarouselFragment } from '~/components/featured-products-carousel/fragment';
@@ -242,11 +243,12 @@ const ProductQuery = graphql(
           }
           ...ProUseProductFragment
           ...ProductOptionsFragment
+          ...ProductPackingFragment
         }
       }
     }
   `,
-  [ProductOptionsFragment, ProUseProductFragment],
+  [ProductOptionsFragment, ProUseProductFragment, ProductPackingFragment],
 );
 
 export const getProduct = cache(async (entityId: number, customerAccessToken?: string) => {
