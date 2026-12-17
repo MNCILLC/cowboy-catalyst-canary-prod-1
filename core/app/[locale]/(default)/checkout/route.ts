@@ -122,7 +122,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ loca
 
   try {
     await assertProUseCart(cartId);
-    await assertLoyaltyCheckout(cartId);
 
     const shippingState = await assertCartShipping(cartId);
 
@@ -150,6 +149,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ loca
 
       return redirect({ href: '/cart', locale });
     }
+
+    // Protect the redemption only once the cart is ready for hosted checkout.
+    await assertLoyaltyCheckout(cartId);
 
     const { data } = await client.fetch({
       document: CheckoutRedirectMutation,

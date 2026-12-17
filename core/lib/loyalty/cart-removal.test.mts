@@ -33,6 +33,8 @@ function harness({ configured = true, signedIn = true, enabled = true } = {}) {
   };
   let points = 900;
   let reserved = 100;
+  const otherId = crypto.randomUUID();
+  let otherPoints = 4400;
   let removalError: string | undefined;
   let deletionError: string | undefined;
   const events: string[] = [];
@@ -59,7 +61,11 @@ function harness({ configured = true, signedIn = true, enabled = true } = {}) {
         cookie = undefined;
       },
     },
-    'next/cache': { revalidateTag: (tag: string) => events.push(`invalidate:${tag}`) },
+    'next/navigation': { unstable_rethrow: () => undefined },
+    'next/cache': {
+      refresh: () => events.push('refresh'),
+      revalidateTag: (tag: string) => events.push(`invalidate:${tag}`),
+    },
     'next-intl/server': { getTranslations: async () => (key: string) => key },
     '~/lib/pro-use/server': {},
     '~/lib/wholesale-pricing': {},
@@ -102,6 +108,23 @@ function harness({ configured = true, signedIn = true, enabled = true } = {}) {
   const fetch = async (_url: URL, options: { body: string }) => {
     const body = JSON.parse(options.body);
     assert.equal(body.customerId, 3, 'Use the authenticated customer');
+    if (body.action === 'other-carts' || body.action === 'release-other-carts') {
+      assert.equal(body.currentCartId, cookie ?? null);
+      events.push(`loyalty:${body.action}`);
+      if (body.action === 'other-carts') {
+        const eligible = otherPoints ? [{ id: otherId, points: otherPoints }] : [];
+        return { ok: true, json: async () => ({ eligible, protectedCarts: [], unavailable: 0 }) };
+      }
+      assert.deepEqual(body.redemptionIds, [otherId]);
+      if (removalError) return { ok: false, json: async () => ({ error: removalError }) };
+      const released = otherPoints;
+      points += released;
+      otherPoints = 0;
+      return {
+        ok: true,
+        json: async () => ({ released, returnedPoints: released, deferred: released ? 0 : 1 }),
+      };
+    }
     assert.equal(body.cartId, cookie, 'Use the server cart cookie');
     events.push(`loyalty:${body.action}`);
     if (body.action === 'remove') {
@@ -142,10 +165,18 @@ function harness({ configured = true, signedIn = true, enabled = true } = {}) {
     return exports;
   }
   dependencies['~/lib/loyalty/server'] = load('./server.ts');
+  const loyalty = load('../../app/[locale]/(default)/cart/_actions/loyalty-points.ts');
   const actions = load('../../app/[locale]/(default)/cart/_actions/remove-item.ts');
   dependencies['./remove-item'] = actions;
   const quantity = load('../../app/[locale]/(default)/cart/_actions/update-quantity.ts');
   return {
+    preview: () => dependencies['~/lib/loyalty/server'].getOtherCartPoints(),
+    release: () => loyalty.releaseOtherPoints([otherId]),
+    balance,
+    emptyBrowser: () => {
+      cookie = undefined;
+      cart = null;
+    },
     remove: (id = 'mob-madness') => actions.removeItem({ lineItemEntityId: id }),
     zeroQuantity: () => quantity.updateQuantity({ lineItemEntityId: 'mob-madness', quantity: 0 }),
     get cart() {
@@ -307,4 +338,53 @@ test('missing version blocks deletion instead of removing without a concurrency 
   await assert.rejects(h.remove(), /could not be verified/);
   assert.ok(!h.events.includes('delete-item'));
   assert.equal(h.points, 900);
+});
+
+test('preview is read-only, and release affects only selected other carts even on an empty page', async () => {
+  for (const empty of [true, false]) {
+    const h = harness();
+    if (empty) h.emptyBrowser();
+    const preview = await h.preview();
+    assert.equal(preview.eligible[0].points, 4400);
+    assert.equal(h.points, 900);
+    assert.deepEqual(h.events, ['loyalty:other-carts']);
+    const result = await h.release();
+    assert.equal(result.success, true);
+    assert.match(result.message, /4,400 points have been returned/);
+    assert.equal(h.points, 5300);
+    assert.equal(h.balance().redemption?.points, 100);
+    assert.deepEqual(h.events, [
+      'loyalty:other-carts',
+      'loyalty:release-other-carts',
+      'invalidate:cart',
+      'invalidate:checkout',
+      'refresh',
+    ]);
+    assert.equal((await h.preview()).eligible.length, 0);
+    assert.equal((await h.release()).success, false);
+    assert.equal(h.points, 5300);
+  }
+});
+
+test('a cart change between display and click uses the latest session cart', async () => {
+  const h = harness();
+  await h.preview();
+  h.newCart();
+  assert.equal((await h.release()).success, true);
+  assert.equal(h.cookie, 'cart-2');
+});
+
+test('other-cart requests skip guests and unconfigured stores and warn on release failure', async () => {
+  for (const options of [{ signedIn: false }, { configured: false }]) {
+    const h = harness(options);
+    assert.equal(await h.preview(), null);
+    assert.equal((await h.release()).success, false);
+    assert.deepEqual(h.events, ['refresh']);
+  }
+
+  const h = harness();
+  h.failRemoval('upstream error');
+  assert.match((await h.release()).message, /could not confirm/);
+  assert.equal(h.points, 900);
+  assert.deepEqual(h.events, ['loyalty:release-other-carts', 'refresh']);
 });

@@ -75,7 +75,7 @@ export function loyaltyConfigured() {
   return Boolean(process.env.LOYALTY_APP_URL && process.env.LOYALTY_APP_SECRET);
 }
 
-async function customerId() {
+const customerId = cache(async () => {
   const token = await getSessionCustomerAccessToken();
 
   if (!token) return 0;
@@ -87,7 +87,7 @@ async function customerId() {
   });
 
   return data.customer?.entityId ?? 0;
-}
+});
 
 async function callLoyalty(body: Record<string, unknown>) {
   const store = process.env.BIGCOMMERCE_STORE_HASH;
@@ -145,6 +145,58 @@ export async function getLoyaltyBalance(): Promise<{
   const data = await callLoyalty({ action: 'balance', customerId: id, cartId });
 
   return { balance: balanceSchema.parse(data), signedIn: id > 0 };
+}
+
+const selection = z.array(z.string().uuid()).min(1).max(250);
+const otherCartSchema = z.object({
+  eligible: z.array(z.object({ id: z.string().uuid(), points: z.number().int().positive() })),
+  protectedCarts: z.array(
+    z.object({ points: z.number().int().positive(), until: z.number().int().positive() }),
+  ),
+  unavailable: z.number().int().nonnegative(),
+});
+
+export type OtherCartSummary = z.infer<typeof otherCartSchema>;
+
+export async function getOtherCartPoints() {
+  if (!loyaltyConfigured()) return null;
+
+  const id = await customerId();
+
+  if (!id) return null;
+
+  return otherCartSchema.parse(
+    await callLoyalty({
+      action: 'other-carts',
+      customerId: id,
+      currentCartId: (await getCartId()) ?? null,
+    }),
+  );
+}
+
+export async function releaseOtherCartPoints(redemptionIds: string[]) {
+  if (!loyaltyConfigured()) throw new LoyaltyCheckoutError('Loyalty points are not configured.');
+
+  const id = await customerId();
+
+  if (!id) throw new LoyaltyCheckoutError('Sign in to release points.');
+
+  // Only reservation IDs from the notice may be selected. Always derive both
+  // the shopper and the cart to exclude from the current server session.
+  return z
+    .object({
+      released: z.number().int().nonnegative(),
+      returnedPoints: z.number().int().nonnegative(),
+      deferred: z.number().int().nonnegative(),
+    })
+    .parse(
+      await callLoyalty({
+        action: 'release-other-carts',
+        customerId: id,
+        currentCartId: (await getCartId()) ?? null,
+        redemptionIds: selection.parse(redemptionIds),
+      }),
+    );
 }
 
 export async function changeLoyaltyPoints(action: 'redeem' | 'remove', points?: number) {

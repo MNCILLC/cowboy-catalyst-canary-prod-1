@@ -31,6 +31,7 @@ import { updateShippingInfo } from './_actions/update-shipping-info';
 import { CartViewed } from './_components/cart-viewed';
 import { CheckoutPreconnect } from './_components/checkout-preconnect';
 import { LoyaltyCart } from './_components/loyalty-cart';
+import { OtherCartPoints } from './_components/other-cart-points';
 import { getCart, getShippingCountries } from './page-data';
 
 interface Props {
@@ -101,6 +102,11 @@ export default async function Cart({ params }: Props) {
   const emptyState = (
     <>
       <Slot label="Cart top content" snapshotId="cart-top-content" />
+      {isAuthenticated && (
+        <div className="mx-auto max-w-xl px-4">
+          <OtherCartPoints />
+        </div>
+      )}
       <CartEmptyState
         cta={{ label: t('Empty.cta'), href: '/shop-all' }}
         subtitle={t('Empty.subtitle')}
@@ -454,7 +460,10 @@ export default async function Cart({ params }: Props) {
           lineItemAction={updateLineItem}
           lineItemActionPendingLabel={t('cartUpdateInProgress')}
           loyalty={
-            <LoyaltyCart currency={cart.currencyCode} subtotal={checkout?.subtotal?.value ?? 0} />
+            <>
+              {isAuthenticated && <OtherCartPoints />}
+              <LoyaltyCart currency={cart.currencyCode} subtotal={checkout?.subtotal?.value ?? 0} />
+            </>
           }
           minimumOrderSubtotal={getMinimumOrderSubtotal()}
           shipping={{

@@ -1,11 +1,52 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
+import { refresh, revalidateTag } from 'next/cache';
 import { unstable_rethrow as rethrow } from 'next/navigation';
 import { z } from 'zod';
 
 import { TAGS } from '~/client/tags';
-import { changeLoyaltyPoints, LoyaltyCheckoutError } from '~/lib/loyalty/server';
+import {
+  changeLoyaltyPoints,
+  LoyaltyCheckoutError,
+  releaseOtherCartPoints,
+} from '~/lib/loyalty/server';
+
+export async function releaseOtherPoints(redemptionIds: string[]): Promise<LoyaltyActionState> {
+  try {
+    const { released, returnedPoints, deferred } = await releaseOtherCartPoints(redemptionIds);
+
+    if (released > 0) {
+      revalidateTag(TAGS.cart, { expire: 0 });
+      revalidateTag(TAGS.checkout, { expire: 0 });
+    }
+
+    if (released === 0) {
+      return {
+        success: false,
+        message: 'No points were released. Check the updated cart details or try again later.',
+      };
+    }
+
+    const messages = [
+      returnedPoints === released
+        ? `${returnedPoints.toLocaleString('en-US')} points have been returned to your available balance.`
+        : `Released ${released.toLocaleString('en-US')} points. Your available balance increased by ${returnedPoints.toLocaleString('en-US')} points after expiration and adjustments.`,
+    ];
+
+    if (deferred > 0) messages.push('Some reservations could not be released.');
+
+    return { success: true, message: messages.join(' ') };
+  } catch (error) {
+    rethrow(error);
+
+    return {
+      success: false,
+      message: 'We could not confirm the release. Check your points balance before trying again.',
+    };
+  } finally {
+    refresh();
+  }
+}
 
 export interface LoyaltyActionState {
   success: boolean;
