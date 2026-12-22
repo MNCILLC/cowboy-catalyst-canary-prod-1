@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import '../globals.css';
 
 import { fonts } from '~/app/fonts';
+import { AnnouncementBanner } from '~/components/announcement-banner';
 import { SiteTheme } from '~/lib/makeswift/components/site-theme';
 import { MakeswiftProvider } from '~/lib/makeswift/provider';
 
@@ -22,6 +23,7 @@ export default async function RootNotFound() {
           <SiteTheme />
         </head>
         <body className="flex min-h-screen flex-col">
+          <AnnouncementBanner />
           <main className="flex flex-1 items-center justify-center font-[family-name:var(--not-found-font-family,var(--font-family-body))]">
             <div className="mx-auto w-full max-w-screen-2xl px-3 py-10 @container @xl:px-6 @4xl:px-20">
               <header className="text-center">

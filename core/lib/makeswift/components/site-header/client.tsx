@@ -100,14 +100,15 @@ export const MakeswiftHeader = forwardRef(
     ref: Ref<HTMLDivElement>,
   ) => {
     const { navigation: passedProps, banner: passedBanner } = useContext(PropsContext);
-    const combinedBanner = banner.show
-      ? {
-          ...passedBanner,
-          id: banner.id,
-          hideDismiss: !banner.allowClose,
-          children: banner.children ?? passedBanner?.children,
-        }
-      : undefined;
+    const combinedBanner =
+      passedBanner ??
+      (banner.show
+        ? {
+            id: banner.id,
+            hideDismiss: !banner.allowClose,
+            children: banner.children,
+          }
+        : undefined);
 
     return (
       <HeaderSection

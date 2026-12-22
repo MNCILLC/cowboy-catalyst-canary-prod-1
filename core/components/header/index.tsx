@@ -8,6 +8,7 @@ import { client } from '~/client';
 import { graphql, readFragment } from '~/client/graphql';
 import { revalidate } from '~/client/revalidate-target';
 import { TAGS } from '~/client/tags';
+import { getAnnouncementBanner } from '~/components/announcement-banner';
 import { logoTransformer } from '~/data-transformers/logo-transformer';
 import { routing } from '~/i18n/routing';
 import { getCartId } from '~/lib/cart';
@@ -75,7 +76,7 @@ export const Header = async () => {
   const t = await getTranslations('Components.Header');
   const locale = await getLocale();
 
-  const data = await getHeaderData();
+  const [data, banner] = await Promise.all([getHeaderData(), getAnnouncementBanner()]);
 
   const logo = data.settings ? logoTransformer(data.settings) : '';
 
@@ -156,6 +157,7 @@ export const Header = async () => {
 
   return (
     <HeaderSection
+      banner={banner}
       navigation={{
         accountHref: '/login',
         accountLabel: t('Icons.account'),

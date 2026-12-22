@@ -40,10 +40,12 @@ export const Banner = forwardRef(
     const [banner, setBanner] = useState({ dismissed: false, initialized: false });
 
     useEffect(() => {
+      if (hideDismiss) return;
+
       const hidden = localStorage.getItem(`${id}-hidden-banner`) === 'true';
 
       setBanner({ dismissed: hidden, initialized: true });
-    }, [id]);
+    }, [hideDismiss, id]);
 
     const hideBanner = useCallback(() => {
       setBanner((prev) => ({ ...prev, dismissed: true }));
@@ -51,19 +53,24 @@ export const Banner = forwardRef(
       onDismiss?.();
     }, [id, onDismiss]);
 
-    if (!banner.initialized) return null;
+    if (!hideDismiss && !banner.initialized) return null;
 
     return (
       <div
         className={clsx(
           'relative w-full overflow-hidden bg-[var(--banner-background,hsl(var(--primary)))] transition-all duration-300 ease-in @container',
-          banner.dismissed ? 'pointer-events-none max-h-0' : 'max-h-32',
+          !hideDismiss && (banner.dismissed ? 'pointer-events-none max-h-0' : 'max-h-32'),
           className,
         )}
         id="announcement-bar"
         ref={ref}
       >
-        <div className="p-3 pr-12 text-sm text-[var(--banner-text,hsl(var(--foreground)))] @xl:px-12 @xl:text-center @xl:text-base">
+        <div
+          className={clsx(
+            'p-3 text-sm text-[var(--banner-text,hsl(var(--foreground)))] @xl:px-12 @xl:text-center @xl:text-base',
+            !hideDismiss && 'pr-12',
+          )}
+        >
           {children}
         </div>
 

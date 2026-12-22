@@ -5,6 +5,7 @@ import { ReactNode } from 'react';
 import { Maintenance as MaintenanceSection } from '@/vibes/soul/sections/maintenance';
 import { client } from '~/client';
 import { graphql } from '~/client/graphql';
+import { AnnouncementBanner } from '~/components/announcement-banner';
 import { StoreLogoFragment } from '~/components/store-logo/fragment';
 import { logoTransformer } from '~/data-transformers/logo-transformer';
 
@@ -41,9 +42,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const Container = ({ children }: { children: ReactNode }) => (
-  <main className="mx-auto flex h-screen w-full flex-col items-center justify-center px-4 md:px-10">
-    {children}
-  </main>
+  <>
+    <AnnouncementBanner />
+    <main className="mx-auto flex w-full flex-1 flex-col items-center justify-center px-4 md:px-10">
+      {children}
+    </main>
+  </>
 );
 
 export default async function Maintenance({ params }: Props) {
